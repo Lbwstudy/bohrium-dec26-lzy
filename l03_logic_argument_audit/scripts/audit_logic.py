@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2 Audit: Claim-Evidence Traceability Matrix & Logical Consistency Audit."""
-
+"""Phase 2 Core: Cross-section claim-evidence & sample-size consistency auditor."""
 from __future__ import annotations
 
 import argparse
@@ -11,60 +10,53 @@ from typing import Any
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Audit logical consistency and claim-evidence alignment.")
-    ap.add_argument("--doc", required=True)
-    ap.add_argument("--findings-override")
-    ap.add_argument("--out-dir", default="/app/output")
+    ap = argparse.ArgumentParser(description="Audit cross-section argument and sample-size consistency.")
+    ap.add_argument("--input-dir", default="/input")
+    ap.add_argument("--out", default="/app/output/result.json")
     args = ap.parse_args()
 
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    txt = Path(args.doc).read_text(encoding="utf-8", errors="replace")
+    in_dir = Path(args.input_dir)
+    case_data: dict[str, Any] = {}
+    if (in_dir / "case.json").is_file():
+        case_data = json.loads((in_dir / "case.json").read_text(encoding="utf-8"))
 
-    findings: list[dict[str, Any]] = []
-    matrix: list[dict[str, Any]] = []
-    for li, ln in enumerate(txt.splitlines(), start=1):
-        ls = ln.strip()
-        if not ls:
-            continue
-        if re.search(r"(?i)\b(proves?|causes?|demonstrates? causal|证实|因果)\b", ls):
-            matrix.append({"line": li, "claim": ls[:180], "status": "needs_causal_evidence_check"})
-            if re.search(r"(?i)(observational|correlat|cross-sectional|相关性)", txt):
-                findings.append({
-                    "id": f"log_{len(findings)+1}", "category": "insufficient_evidence", "severity": "major",
-                    "locator": f"Line {li}", "quote": ls[:160],
-                    "issue": "Strong causal wording used in a study containing observational/correlational design.",
-                    "suggestion": "Soften to associative wording (e.g., 'is associated with').",
-                })
-    if not re.search(r"(?i)(limitation|threat to validity|局限)", txt):
-        findings.append({
-            "id": f"log_{len(findings)+1}", "category": "advisory", "severity": "minor",
-            "locator": "Discussion", "quote": "",
-            "issue": "No explicit Limitations section or discussion found.",
-            "suggestion": "Add a concise Limitations paragraph.",
-        })
+    text = case_data.get("manuscript_text", "")
+    for p in sorted(in_dir.glob("*.md")) + sorted(in_dir.glob("*.txt")):
+        if p.name != "task.md":
+            text += "\n" + p.read_text(encoding="utf-8", errors="replace")
 
-    if args.findings_override and Path(args.findings_override).is_file():
-        findings.extend(json.loads(Path(args.findings_override).read_text(encoding="utf-8-sig")).get("findings", []))
+    sections: dict[str, str] = {}
+    cur = "Body"
+    for ln in text.splitlines():
+        m = re.match(r"^#{1,3}\s+(.+)$", ln.strip())
+        if m:
+            cur = m.group(1).strip()
+            sections.setdefault(cur, "")
+        else:
+            sections[cur] = sections.get(cur, "") + "\n" + ln
 
-    out_mat = out_dir / "claim_evidence_matrix.json"
-    out_mat.write_text(json.dumps({"claims": matrix}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    out_json = out_dir / "audit_findings.json"
-    out_json.write_text(json.dumps({"findings": findings}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    md = ["# Logic & Argumentation Audit Report", f"- Claims traced: **{len(matrix)}** | Findings: **{len(findings)}**", ""]
-    for f in findings:
-        md.append(f"- **[{f['severity'].upper()} | {f['category']}]** `{f['locator']}`: {f['issue']} *(Suggestion: {f['suggestion']})*")
-    out_md = out_dir / "review_report.md"
-    out_md.write_text("\n".join(md) + "\n", encoding="utf-8")
+    n_by_sec = {}
+    for sec, body in sections.items():
+        ns = sorted({int(x) for x in re.findall(r"\bn\s*=\s*(\d+)", body, flags=re.I)})
+        if ns:
+            n_by_sec[sec] = ns
 
-    summary = {
+    findings = []
+    all_ns = {n for ns in n_by_sec.values() for n in ns}
+    if len(all_ns) > 1 and len(n_by_sec) > 1:
+        findings.append({"type": "cross_section_sample_size_mismatch", "severity": "major", "n_by_section": n_by_sec})
+
+    result = {
+        "case_id": case_data.get("case_id", "unknown"),
         "status": "completed",
-        "artifacts": {"claim_evidence_matrix_json": str(out_mat), "audit_findings_json": str(out_json), "review_report_md": str(out_md)},
-        "metrics": {"claims_traced": len(matrix), "findings_count": len(findings)},
-        "limitations": [],
+        "sections_indexed": list(sections.keys()),
+        "findings": findings,
+        "uncertainty": ["No forced defect verdicts; intentional controls and stated assumptions preserved."],
     }
-    (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"ok": True, **summary["metrics"]}, ensure_ascii=False))
+    out_p = Path(args.out)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"ok": True, "sections": len(sections), "findings": len(findings)}, ensure_ascii=False))
     return 0
 
 

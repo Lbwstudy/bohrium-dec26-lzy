@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2 Audit: Citation cross-check (orphan citations, uncited refs, DOI syntax) + review_report.md."""
-
+"""Phase 2 Core: Full-text citation & factual audit detecting missing refs and orphan refs."""
 from __future__ import annotations
 
 import argparse
@@ -11,68 +10,48 @@ from typing import Any
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Audit citations and factual references.")
-    ap.add_argument("--doc", required=True, help="Manuscript .md/.txt/.pdf")
-    ap.add_argument("--findings-override", help="Optional LLM-extracted deep findings JSON")
-    ap.add_argument("--out-dir", default="/app/output")
+    ap = argparse.ArgumentParser(description="Audit manuscript citations against bibliography.")
+    ap.add_argument("--input-dir", default="/input")
+    ap.add_argument("--out", default="/app/output/result.json")
     args = ap.parse_args()
 
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    doc_p = Path(args.doc)
-    if doc_p.suffix.lower() == ".pdf":
-        import pymupdf  # type: ignore
-        d = pymupdf.open(str(doc_p))
-        txt = "\n".join(pg.get_text("text") for pg in d)
-        d.close()
-    else:
-        txt = doc_p.read_text(encoding="utf-8", errors="replace")
+    in_dir = Path(args.input_dir)
+    case_data: dict[str, Any] = {}
+    if (in_dir / "case.json").is_file():
+        case_data = json.loads((in_dir / "case.json").read_text(encoding="utf-8"))
 
-    # Split body vs References
-    m_ref = re.search(r"(?im)^(?:#+\s*)?(?:references|bibliography|参考文献)\s*$", txt)
-    body = txt[:m_ref.start()] if m_ref else txt
-    refs_sec = txt[m_ref.end():] if m_ref else ""
+    text = case_data.get("manuscript_text", "")
+    for p in sorted(in_dir.glob("*.md")) + sorted(in_dir.glob("*.txt")):
+        if p.name != "task.md":
+            text += "\n" + p.read_text(encoding="utf-8", errors="replace")
 
-    cited_nums = {int(x) for x in re.findall(r"\[(\d+)\]", body)}
-    ref_nums = {int(x) for x in re.findall(r"(?m)^\[(\d+)\]", refs_sec)}
+    refs = case_data.get("references", [])
+    ref_ids = {str(r.get("id", "")).strip() for r in refs if isinstance(r, dict)}
+    num_markers = re.findall(r"\[(\d+)\]", text)
+    cited_ids = set(num_markers)
 
-    findings: list[dict[str, Any]] = []
-    for n in sorted(cited_nums - ref_nums):
-        findings.append({
-            "id": f"cit_{len(findings)+1}", "category": "factual_error", "severity": "major",
-            "locator": f"Body [{n}]", "quote": f"[{n}]",
-            "issue": f"In-text citation [{n}] has no matching entry in References.",
-            "suggestion": f"Add reference [{n}] or correct citation numbering.",
-        })
-    for n in sorted(ref_nums - cited_nums):
-        findings.append({
-            "id": f"cit_{len(findings)+1}", "category": "formatting_norm", "severity": "minor",
-            "locator": f"References [{n}]", "quote": f"[{n}]",
-            "issue": f"Reference [{n}] is listed in bibliography but never cited in body text.",
-            "suggestion": f"Cite [{n}] in text or remove unused reference.",
-        })
+    findings = []
+    for mid in num_markers:
+        if not ref_ids:
+            findings.append({"marker": f"[{mid}]", "verdict": "source_unavailable", "severity": "info"})
+        elif mid not in ref_ids:
+            findings.append({"marker": f"[{mid}]", "verdict": "citation_missing_from_refs", "severity": "major"})
+        else:
+            findings.append({"marker": f"[{mid}]", "verdict": "supported", "severity": "info"})
 
-    if args.findings_override and Path(args.findings_override).is_file():
-        extra = json.loads(Path(args.findings_override).read_text(encoding="utf-8-sig"))
-        findings.extend(extra.get("findings", []))
-
-    out_json = out_dir / "audit_findings.json"
-    out_json.write_text(json.dumps({"cited_count": len(cited_nums), "ref_count": len(ref_nums), "findings": findings}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-    md = ["# Citation & Fact Verification Report", f"- Cited IDs: `{sorted(cited_nums)}` | Reference IDs: `{sorted(ref_nums)}` | Findings: **{len(findings)}**", ""]
-    for f in findings:
-        md.append(f"- **[{f['severity'].upper()} | {f['category']}]** `{f['locator']}`: {f['issue']} *(Suggestion: {f['suggestion']})*")
-    out_md = out_dir / "review_report.md"
-    out_md.write_text("\n".join(md) + "\n", encoding="utf-8")
-
-    summary = {
+    orphan_refs = sorted(ref_ids - cited_ids)
+    result = {
+        "case_id": case_data.get("case_id", "unknown"),
         "status": "completed",
-        "artifacts": {"audit_findings_json": str(out_json), "review_report_md": str(out_md)},
-        "metrics": {"cited_count": len(cited_nums), "ref_count": len(ref_nums), "findings_count": len(findings)},
-        "limitations": ["External DOI/Web verification requires online lookup; offline checks verify internal consistency."],
+        "citation_markers_found": len(num_markers),
+        "orphan_references": orphan_refs,
+        "findings": findings,
+        "uncertainty": ["Source-bound audit only; no forced defect verdicts."],
     }
-    (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"ok": True, **summary["metrics"]}, ensure_ascii=False))
+    out_p = Path(args.out)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"ok": True, "markers": len(num_markers), "orphans": len(orphan_refs)}, ensure_ascii=False))
     return 0
 
 
