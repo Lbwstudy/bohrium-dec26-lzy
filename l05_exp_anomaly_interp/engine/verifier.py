@@ -7,6 +7,18 @@ import statistics
 from pathlib import Path
 from typing import Any
 
+def _extract_docx_text(p: Path) -> list[str]:
+    import zipfile, xml.etree.ElementTree as ET
+    out = []
+    with zipfile.ZipFile(p) as zf:
+        if "word/document.xml" in zf.namelist():
+            root = ET.fromstring(zf.read("word/document.xml"))
+            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
+                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
+                if txt:
+                    out.append(txt)
+    return out
+
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
 
 

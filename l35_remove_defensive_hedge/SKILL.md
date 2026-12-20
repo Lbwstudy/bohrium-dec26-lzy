@@ -33,3 +33,6 @@ python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/check_report.json
 ```
 Confirm `"passed": true` before completing the turn.
+
+## Expert Rubric Gate
+- Read `checklists/rubric_gate.md` and inspect all raw `.docx`/`.xlsx`/`.sqlite` and `cases/C0X/input.json` materials before finalizing `/app/output/result.json`.
