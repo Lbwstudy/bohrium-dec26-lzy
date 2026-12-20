@@ -1,12 +1,20 @@
-# Expert Decision Tree — 材料表征与电化学双语术语库建设 (`challenge-4ca18f1d`)
+# C01-C03 判定树 / C01-C03 decision tree (l37)
 
-## Core Invariants
-- Audit existing library for duplicates and missing evidence (C01)
-- Build offline from brief + source-cards without fabricating network search (C02)
-- Maintain stable IDs + changes.json (C03)
+## 通用问题 / Questions for every row
+1. 有没有来源 ID？ -> 没有：待补证。
+2. 有没有简短原文摘录和位置？ -> 没有：待补证。
+3. 中英是否真是同一概念？ -> 存疑：待补证，写明疑点。
+4. 规范化（大小写、连字符、空格）后是否与已有条目相同？ -> 是：合并，记录 `merged_into`。
+5. 是否写了适用边界 `usage_boundary`？ -> 没有：补写。
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Missing full-text deferred to pending-verification.json | Disclose explicitly & apply conservative fallback |
-| Conflicting translations resolved by authority | Disclose explicitly & apply conservative fallback |
+## C01 重点
+重复表达、中英对应存疑、缺少学术来源的旧笔记。每个改动都要有"修订依据"。
+
+## C02 重点
+只用简报与卡片摘录。卡片没有覆盖的概念进入待补证表；必须声明 `offline_only`，不得暗示做过联网检索。
+
+## C03 重点
+六项请求：核对一组对应、合并重复词形、处理同一论文的不同入口、核对边界值、尝试新增术语、说明缺全文的影响。每项请求在 `changes.json` 里都要有记录，即使结论是"推迟"。保留原始快照和全部 ID。
+
+## 记录格式 / Record format
+`请求 R3 | 动作 merge | 条目 T014 -> T011 | 前: ... | 后: ... | 理由: 同一概念的两种写法`
