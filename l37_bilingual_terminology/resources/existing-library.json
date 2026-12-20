@@ -1,0 +1,306 @@
+[
+  {
+    "id": "T001",
+    "en": "Randomized Controlled Trial",
+    "zh": "随机对照试验",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B001",
+    "definition": "Prospective experiment randomly allocating participants to intervention or control."
+  },
+  {
+    "id": "T002",
+    "en": "Intention-to-Treat Analysis",
+    "zh": "意向性治疗分析",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B001",
+    "definition": "Analysis including all randomized participants in their assigned group regardless of adherence."
+  },
+  {
+    "id": "T003",
+    "en": "Per-Protocol Analysis",
+    "zh": "符合方案集分析",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "Analysis restricted to participants who completed the trial without major protocol deviations."
+  },
+  {
+    "id": "T004",
+    "en": "Allocation Concealment",
+    "zh": "分配隐藏",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B001",
+    "definition": "Procedure preventing foreknowledge of upcoming treatment assignments."
+  },
+  {
+    "id": "T005",
+    "en": "Double Blinding",
+    "zh": "双盲",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B001",
+    "definition": "Both participants and investigators/assessors remain unaware of treatment assignment."
+  },
+  {
+    "id": "T006",
+    "en": "Primary Endpoint",
+    "zh": "主要终点",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "Pre-specified main outcome variable used for sample size and primary efficacy claim."
+  },
+  {
+    "id": "T007",
+    "en": "Surrogate Endpoint",
+    "zh": "替代终点",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "Biomarker or intermediate measure intended to substitute for a clinical endpoint."
+  },
+  {
+    "id": "T008",
+    "en": "Sample Size Calculation",
+    "zh": "样本量估算",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "A priori determination of participant count to achieve target statistical power."
+  },
+  {
+    "id": "T009",
+    "en": "Statistical Power",
+    "zh": "检验效能",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Probability (1 - beta) of rejecting a false null hypothesis."
+  },
+  {
+    "id": "T010",
+    "en": "Type I Error",
+    "zh": "第一类错误",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "False-positive rejection of a true null hypothesis (alpha)."
+  },
+  {
+    "id": "T011",
+    "en": "Confidence Interval",
+    "zh": "置信区间",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Interval estimate expected to contain the true parameter at a given confidence level."
+  },
+  {
+    "id": "T012",
+    "en": "Hazard Ratio",
+    "zh": "风险比",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B003",
+    "definition": "Ratio of hazard rates between exposed and control groups in survival analysis."
+  },
+  {
+    "id": "T013",
+    "en": "Odds Ratio",
+    "zh": "比值比",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Ratio of the odds of an event occurring in one group to the odds in another."
+  },
+  {
+    "id": "T014",
+    "en": "Relative Risk",
+    "zh": "相对危险度",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Ratio of event probability in the exposed group to that in the unexposed group."
+  },
+  {
+    "id": "T015",
+    "en": "Kaplan-Meier Estimator",
+    "zh": "Kaplan-Meier生存曲线估计",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B004",
+    "definition": "Non-parametric estimator of survival function from censored time-to-event data."
+  },
+  {
+    "id": "T016",
+    "en": "Cox Proportional Hazards Model",
+    "zh": "Cox比例风险回归模型",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B003",
+    "definition": "Semi-parametric regression relating covariates to hazard rate."
+  },
+  {
+    "id": "T017",
+    "en": "Right Censoring",
+    "zh": "右删失",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B004",
+    "definition": "Observation terminates before the event of interest occurs."
+  },
+  {
+    "id": "T018",
+    "en": "Log-Rank Test",
+    "zh": "对数秩检验",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B004",
+    "definition": "Non-parametric hypothesis test comparing survival distributions of two or more groups."
+  },
+  {
+    "id": "T019",
+    "en": "Propensity Score Matching",
+    "zh": "倾向性评分匹配",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B005",
+    "definition": "Balancing baseline covariates between treated and untreated groups using treatment probability."
+  },
+  {
+    "id": "T020",
+    "en": "Inverse Probability Weighting",
+    "zh": "逆概率加权",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B005",
+    "definition": "Weighting observations by the inverse of their propensity score to estimate causal effects."
+  },
+  {
+    "id": "T021",
+    "en": "Confounding Variable",
+    "zh": "混杂因素",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B005",
+    "definition": "Variable associated with both exposure and outcome that distorts causal inference."
+  },
+  {
+    "id": "T022",
+    "en": "Selection Bias",
+    "zh": "选择偏倚",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B010",
+    "definition": "Systematic error arising from how participants are recruited or retained."
+  },
+  {
+    "id": "T023",
+    "en": "Attrition Bias",
+    "zh": "失访偏倚",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B010",
+    "definition": "Bias caused by systematic differences in withdrawals between study arms."
+  },
+  {
+    "id": "T024",
+    "en": "Reporting Bias",
+    "zh": "报告偏倚",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B010",
+    "definition": "Selective disclosure of outcomes depending on direction or significance of results."
+  },
+  {
+    "id": "T025",
+    "en": "Random-Effects Model",
+    "zh": "随机效应模型",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B006",
+    "definition": "Meta-analysis model assuming true effect sizes vary across studies."
+  },
+  {
+    "id": "T026",
+    "en": "Fixed-Effect Model",
+    "zh": "固定效应模型",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B006",
+    "definition": "Meta-analysis model assuming a single common true effect size across studies."
+  },
+  {
+    "id": "T027",
+    "en": "Heterogeneity (I-squared)",
+    "zh": "异质性(I方)",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B006",
+    "definition": "Percentage of total variation across studies due to true heterogeneity rather than chance."
+  },
+  {
+    "id": "T028",
+    "en": "Forest Plot",
+    "zh": "森林图",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B002",
+    "definition": "Graphical display of individual study estimates and pooled meta-analytic effect."
+  },
+  {
+    "id": "T029",
+    "en": "Funnel Plot",
+    "zh": "漏斗图",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B002",
+    "definition": "Scatter plot of study effect size vs precision used to inspect publication bias."
+  },
+  {
+    "id": "T030",
+    "en": "False Discovery Rate",
+    "zh": "错误发现率",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B009",
+    "definition": "Expected proportion of false positives among rejected hypotheses."
+  },
+  {
+    "id": "T031",
+    "en": "Multiple Testing Correction",
+    "zh": "多重检验校正",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B009",
+    "definition": "Adjustment of p-values or alpha thresholds when testing multiple hypotheses."
+  },
+  {
+    "id": "T032",
+    "en": "Non-Inferiority Trial",
+    "zh": "非劣效性试验",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "Trial designed to show a new treatment is not unacceptably worse than standard care."
+  },
+  {
+    "id": "T033",
+    "en": "Interim Analysis",
+    "zh": "期中分析",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B007",
+    "definition": "Planned statistical evaluation of accumulating trial data before study completion."
+  },
+  {
+    "id": "T034",
+    "en": "Missing at Random",
+    "zh": "随机缺失",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Missingness depends on observed variables but not on unobserved values."
+  },
+  {
+    "id": "T035",
+    "en": "Multiple Imputation",
+    "zh": "多重插补",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Generating multiple plausible datasets to account for missing-data uncertainty."
+  },
+  {
+    "id": "T036",
+    "en": "Subgroup Analysis",
+    "zh": "亚组分析",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B001",
+    "definition": "Evaluation of treatment effect consistency across baseline participant strata."
+  },
+  {
+    "id": "T037",
+    "en": "Number Needed to Treat",
+    "zh": "需治疗人数",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B008",
+    "definition": "Average number of patients who need to be treated to prevent one additional bad outcome."
+  },
+  {
+    "id": "T038",
+    "en": "Risk of Bias",
+    "zh": "偏倚风险",
+    "domain": "biostats_clinical_trials",
+    "source_id": "B010",
+    "definition": "Systematic assessment of internal validity flaws in a clinical study."
+  }
+]

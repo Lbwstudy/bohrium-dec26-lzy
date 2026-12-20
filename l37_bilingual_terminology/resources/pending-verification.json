@@ -1,0 +1,23 @@
+[
+  {
+    "id": "P001",
+    "en": "Estimand Framework",
+    "zh": "估计目标框架",
+    "reason": "Requires ICH E9(R1) addendum locator for 5-attribute specification",
+    "status": "pending_verification"
+  },
+  {
+    "id": "P002",
+    "en": "Immortal Time Bias",
+    "zh": "不朽时间偏倚",
+    "reason": "Needs primary pharmacoepidemiology citation",
+    "status": "pending_verification"
+  },
+  {
+    "id": "P003",
+    "en": "Win Ratio",
+    "zh": "胜率",
+    "reason": "Requires Pocock et al. 2012 composite-endpoint definition",
+    "status": "pending_verification"
+  }
+]
