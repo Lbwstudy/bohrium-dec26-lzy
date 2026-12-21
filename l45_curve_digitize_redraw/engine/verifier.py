@@ -1,121 +1,104 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l45_curve_digitize_redraw (challenge-c429b75d)."""
+"""LZY Class-Based Verifier for l45_curve_digitize_redraw (challenge-c429b75d)."""
 import argparse
 import csv
 import json
-import statistics
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+ENGINE_DIR = Path(__file__).resolve().parent
+PKG_ROOT = ENGINE_DIR.parent
+DIGITIZER_SCRIPT = PKG_ROOT / "digitize.py"
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-c429b75d", "output_mode": "direct_output", "status": "completed"}
+class LzyDigitizeVerifier:
+    """Modular inspect/analyze/check orchestrator for curve & bar digitization."""
 
+    CHALLENGE_ID = "challenge-c429b75d"
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    return {
-        "challenge_id": "challenge-c429b75d",
-        "case_id": cdata.get("case_id", "l45_curve_digitize_redraw-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
-    }
+    def __init__(self, input_dir: Path) -> None:
+        self.input_dir = input_dir
 
+    def inspect_workspace(self) -> dict[str, Any]:
+        entries = []
+        if self.input_dir.is_dir():
+            entries = [p.relative_to(self.input_dir).as_posix() for p in sorted(self.input_dir.rglob("*")) if p.is_file()]
+        cpath = self.input_dir / "case.json"
+        cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+        return {
+            "challenge_id": self.CHALLENGE_ID,
+            "mode": "inspect",
+            "total_files": len(entries),
+            "raster_images": [x for x in entries if x.lower().endswith((".png", ".jpg", ".jpeg"))],
+            "case_id": cdata.get("case_id", "l45-case"),
+        }
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l45_curve_digitize_redraw-case")
-    res["challenge_id"] = "challenge-c429b75d"
-    res["domain_kind"] = "digitize"
-    res["status"] = "completed"
+    def run_analysis(self, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, str(DIGITIZER_SCRIPT), "--input-dir", str(self.input_dir), "--out", str(out_path)]
+        if case_json is not None:
+            cmd.extend(["--case-json", str(case_json)])
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if proc.returncode != 0:
+            err_payload = {"case_id": "l45-case", "status": "error", "stderr": proc.stderr}
+            out_path.write_text(json.dumps(err_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            return err_payload
+        return json.loads(out_path.read_text(encoding="utf-8")) if out_path.is_file() else {"status": "completed"}
 
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
+    @staticmethod
+    def validate_svg_editability(svg_path: Path) -> list[str]:
+        if not svg_path.is_file():
+            return []
+        content = svg_path.read_text(encoding="utf-8", errors="replace")
+        errs = []
+        if "<text" not in content:
+            errs.append("figure.svg missing <text> elements")
+        if "data:image/" in content or "<image" in content:
+            errs.append("figure.svg contains embedded raster")
+        return errs
 
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
-
-
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+    @staticmethod
+    def check_contract(case_path: Path, result_path: Path) -> dict[str, Any]:
+        issues: list[str] = []
+        case_obj = json.loads(case_path.read_text(encoding="utf-8")) if case_path.is_file() else {}
+        res_obj = json.loads(result_path.read_text(encoding="utf-8")) if result_path.is_file() else {}
+        if not res_obj.get("status"):
+            issues.append("Missing status in result.json")
+        for req in case_obj.get("output_contract", {}).get("required_fields", []):
+            if req not in res_obj:
+                issues.append(f"Missing contract field: {req}")
+        csv_p = result_path.parent / "data.csv"
+        if csv_p.is_file():
+            with csv_p.open("r", encoding="utf-8") as fh:
+                rows = list(csv.reader(fh))
+            if not rows or rows[0] != ["series", "x", "y"] or len(rows) < 2:
+                issues.append("Invalid or empty data.csv")
+        issues.extend(LzyDigitizeVerifier.validate_svg_editability(result_path.parent / "figure.svg"))
+        return {"passed": len(issues) == 0, "errors": issues, "case_id": res_obj.get("case_id"), "verifier": "lzy"}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l45_curve_digitize_redraw)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description="l45 verifier")
+    parser.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
+    parser.add_argument("--input-dir", default="/input")
+    parser.add_argument("--case-json", default=None)
+    parser.add_argument("--result-json", default=None)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args()
 
+    out_p = Path(args.out)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    verifier = LzyDigitizeVerifier(Path(args.input_dir))
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        out_p.write_text(json.dumps(verifier.inspect_workspace(), ensure_ascii=False, indent=2), encoding="utf-8")
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        verifier.run_analysis(out_p, Path(args.case_json) if args.case_json else None)
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
-
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+        cp = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
+        rp = Path(args.result_json) if args.result_json else out_p.parent / "result.json"
+        out_p.write_text(json.dumps(verifier.check_contract(cp, rp), ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

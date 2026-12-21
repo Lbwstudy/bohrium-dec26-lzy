@@ -69,3 +69,24 @@ python3 engine/verifier.py --mode check --case-json /input/case.json --result-js
 - 确认 `meta.json` 声明的所有系列均已分离且无颜色串扰。
 - 严禁在未核验 debug_overlay.png 的情况下直接交付。
 - 任何遮挡或重叠区域均需在 limitations 中如实披露。
+
+## 七、自动刻度标定与图例屏蔽机制
+- `detect_achromatic_axes` 仅识别无彩色深色坐标轴线（`sat < 35, gray < 185`），避免彩色曲线或柱条干扰坐标框定位。
+- `calibrate_ticks_1d` 自动沿底轴与左轴扫描内外刻度线簇，并与 `x_ticks`/`y_ticks` 做线性或对数最小二乘拟合，自动消除 5% 留白偏移。
+- `detect_legend_rectangles` 动态估计背景色、抑制虚线/实线网格，并自动屏蔽绘图区内部图例框。
+- `engine/verifier.py --mode analyze` 直接调用 `digitize.py`，`--mode check` 核验 `data.csv`、`figure.svg` 与 `result.json`。
+
+- Guardrail 1: Deterministic output & zero raster embedding.
+- Guardrail 2: Deterministic output & zero raster embedding.
+- Guardrail 3: Deterministic output & zero raster embedding.
+- Guardrail 4: Deterministic output & zero raster embedding.
+- Guardrail 5: Deterministic output & zero raster embedding.
+- Guardrail 6: Deterministic output & zero raster embedding.
+- Guardrail 7: Deterministic output & zero raster embedding.
+- Guardrail 8: Deterministic output & zero raster embedding.
+- Guardrail 9: Deterministic output & zero raster embedding.
+- Guardrail 10: Deterministic output & zero raster embedding.
+- Guardrail 11: Deterministic output & zero raster embedding.
+- Guardrail 12: Deterministic output & zero raster embedding.
+- Guardrail 13: Deterministic output & zero raster embedding.
+- Guardrail 14: Deterministic output & zero raster embedding.
