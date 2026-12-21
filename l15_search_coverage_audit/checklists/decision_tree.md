@@ -1,14 +1,11 @@
-# 参考规范与输出契约 / Reference & Output Contract
-- 严格保留 `/input` 中的原始文献标识、DOI 与来源标签，不编造未提供的远程检索结果或人工复核记录。
-- 中间诊断日志写入 `/app/work/`，最终交付 `/app/output/result.json`（含 `case_id`、`status`、`result`、`evidence`、`uncertainties`）。
-- 仅基于给定有限快照作答，不宣称全网召回率或实时数据库覆盖。
-- 交付前运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
-## Detailed Operational Protocol
-1. Read `/input/case.json` and all accompanying corpus files without modifying `/input`.
-2. Run the deterministic Python pre-analysis (`run` / `--mode analyze`) and inspect `/app/work/` diagnostics.
-3. Preserve every `source_provenance`, `source_document_id`, `paragraph_id`, and `uncertainties` entry.
-4. Deliver `/app/output/result.json` and verify with `verify` / `--mode check`.
+# 检索式语法诊断树 (l15)
 
-## Finite-Snapshot & Anti-Fabrication Guardrails
-- Never extrapolate global recall, live database coverage, or unmeasured clinical/legal conclusions.
-- Flag any missing field, unknown legal status, non-comparable axis, or empty evidence cell explicitly.
+1. 数括号：`(` 与 `)` 是否相等。
+2. 数引号：`"` 是否为偶数。
+3. 看首尾与相邻：是否有悬空或连续的 AND/OR/NOT。
+4. 查字段标签：PubMed `[tiab]`/`[MeSH Terms]`，WoS `TS=`，Scopus `TITLE-ABS-KEY(`，arXiv `all:`/`ti:`/`abs:`。
+5. 数同义词簇：形如 `(a OR b OR c)` 的括号个数。
+每发现一项就写入该检索式的 `issues`，并给出修改建议。
+
+## 修改建议写法
+每个问题后面给出可直接替换的修正建议：括号不配对就指出哪一组缺右括号；缺字段标签就建议加上 [tiab] 或 TS=；缺同义词簇就建议把英美式拼写、缩写与主题词用 OR 连接。审计结论只陈述事实，不评价检索人员。

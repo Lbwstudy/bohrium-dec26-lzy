@@ -1,13 +1,15 @@
-# Decision Tree: Literature Data Standardization
+# 换算系数表 (l06)
 
-1. **Unit Check**: Known unit -> convert to target unit keeping `raw_value`/`raw_unit`. Unknown unit -> `unknown_unit_queue`.
-2. **Deduplication Key**: `(paper_id, condition, metric)`. Never merge if `condition` differs.
-3. **Lineage**: Emit rule ID (`U1`, `D1`, `Q1`) for every row.
+| 族 | 基准 | 系数 |
+| :--- | :--- | :--- |
+| 浓度 | mol/L | M=1, mM=1e-3, μM=1e-6, nM=1e-9 |
+| 压力 | Pa | Pa=1, kPa=1e3, MPa=1e6, bar=1e5, atm=101325 |
+| 时间 | s | ms=1e-3, s=1, min=60, h=3600 |
+| 质量 | kg | mg=1e-6, g=1e-3, kg=1 |
+| 质量浓度 | kg/m3 | mg/L=1e-3, g/L=1, μg/L=1e-6 |
+| 长度 | m | nm=1e-9, mm=1e-3, cm=1e-2, m=1 |
+| 温度 | K | °C+273.15；°F 先减 32 再乘 5/9 |
 
-
-## Detailed Verification Checklist
-1. Inspect `/input` inventory before running domain logic.
-2. Preserve all raw values, units, and source locators.
-3. Never fabricate missing measurements, approvals, or citations.
-4. Reconcile all counts and totals against the delivered output.
-5. Verify `/app/output/result.json` passes the contract check.
+## 解析边界
+仅支持 `数值 [± 数值 | – 数值] 单位` 与 `中位数 (IQR a–b) 单位` 两类写法。科学计数法（如1.2e-3）、百分号与复合单位（mol/(L s)）不在表内，一律写入 unit_anomalies，由人工确认后再补充系数。
+所有温度换算均以开尔文 K 为基准，并在输出中同时保留原始摄氏/华氏数值与单位，确保可逆核对。

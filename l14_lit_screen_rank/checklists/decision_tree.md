@@ -1,14 +1,12 @@
-# 参考规范与输出契约 / Reference & Output Contract
-- 严格保留 `/input` 中的原始文献标识、DOI 与来源标签，不编造未提供的远程检索结果或人工复核记录。
-- 中间诊断日志写入 `/app/work/`，最终交付 `/app/output/result.json`（含 `case_id`、`status`、`result`、`evidence`、`uncertainties`）。
-- 仅基于给定有限快照作答，不宣称全网召回率或实时数据库覆盖。
-- 交付前运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
-## Detailed Operational Protocol
-1. Read `/input/case.json` and all accompanying corpus files without modifying `/input`.
-2. Run the deterministic Python pre-analysis (`run` / `--mode analyze`) and inspect `/app/work/` diagnostics.
-3. Preserve every `source_provenance`, `source_document_id`, `paragraph_id`, and `uncertainties` entry.
-4. Deliver `/app/output/result.json` and verify with `verify` / `--mode check`.
+# 纳排标准判定树 (l14)
 
-## Finite-Snapshot & Anti-Fabrication Guardrails
-- Never extrapolate global recall, live database coverage, or unmeasured clinical/legal conclusions.
-- Flag any missing field, unknown legal status, non-comparable axis, or empty evidence cell explicitly.
+1. 年份低于 `year_min` → 排除（`year<N`）。
+2. 命中任一 `exclude` 词 → 排除。
+3. 研究设计不在 `allowed_designs` → 排除。
+4. 缺少任一 `include` 词 → 排除。
+5. 统计 PICO 各要素是否在标题/摘要中出现，得到覆盖率。
+没有任何排除理由才纳入。
+
+## 匹配说明
+关键词在标题、摘要与研究设计字段中按不区分大小写的子串匹配。同义词如果任一即可接受，请在标准中写成正则或分别说明；否则所有 include 词都必须出现。每篇被排除文献都列出缺失词，方便调整标准。
+对于仅因单条次要条件被排除但 PICO 覆盖率达标的高潜文献，务必放入边界复核池。

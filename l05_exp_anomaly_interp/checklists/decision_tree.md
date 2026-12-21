@@ -1,14 +1,13 @@
-# Decision Tree: Experimental Anomaly Interpretation
+# 检测器判定树 (l05)
 
-1. **Locate**: Scan all `.xlsx` sheets and `.csv` files with Modified Z-score (MAD > 3.5).
-2. **Stratify**:
-   - `observed_data_anomaly`: numeric deviation in input.
-   - `plausible_mechanism_hypothesis`: bounded physical/computational hypothesis.
-   - `unconfirmed_needs_wet_check`: requires new benchtop verification.
-3. **Preserve Ambiguities**: Record any unit/method/threshold ambiguity in `uncertainties`.
+| 检测器 | 公式 | 触发 |
+| :--- | :--- | :--- |
+| Z 分数 | (x−均值)/SD | 绝对值>3.0（n<10 时 2.5） |
+| 修正 Z | 0.6745(x−中位数)/MAD | 绝对值>3.5 |
+| IQR 围栏 | Q1−1.5IQR、Q3+1.5IQR | 落在围栏外 |
 
+共识规则：两个及以上检测器命中，或修正 Z 单独命中。小样本里 Z 分数最弱，因为离群点自己抬高了 SD。
 
-## Common Pitfalls & Remediation
-- **Silent coercion**: Converting missing codes or unknown units without logging breaks auditability. Always quarantine or flag explicitly.
-- **Unreconciled summaries**: Reporting row counts or totals in prose that differ from the structured output. Always compute summaries directly from the final table.
-- **Overclaiming**: Treating prospective plans or unconfirmed hypotheses as observed experimental facts. Keep epistemic tiers strictly separated.
+## 小样本规则
+少于 4 个点不运行任何检测器；4–9 个点时 Z 阈值降至 2.5，因为极端值会抬高 SD 而把自己淹没，此时以修正 Z（MAD）为主。所有值相同时 SD 与 MAD 为零，应明确写“无法检测”。
+对于多列或多表数据，逐列独立计算统计量并标注所属文件名与列名，禁止跨列混合计算。

@@ -1,94 +1,110 @@
 ---
 name: lzy-exp-feasibility-eval
-description: "Expert decision tree for experimental feasibility review: 4-state resource classification (已具备/可外协/需采购/不具备), time/ethics checks, and actionable per-version verdicts."
+description: "专家决策树：六道量化关口（设备量程、试剂预算、排期与机时、统计功效、对照设置、安全合规）逐项打分，机械推导可行性结论与降级方案。"
 ---
 
-# 实验方案可行性评估 · 专家决策树 (`lzy-exp-feasibility-eval` / `challenge-2e2c5820`)
+# 实验可行性评估 · 专家决策树 (`lzy-exp-feasibility-eval` / `challenge-2e2c5820`)
 
-> 角色设定 / Role: 实验室主任与伦理审查官。Your job is to audit 3 versioned plans against equipment, material, time, sample, and ethics constraints—and state exact conditions for any `有条件可行` verdict.
+> 角色设定: 实验可行性评审官：先把方案拆成六道量化关口，再给出 GO / CONDITIONAL_GO / NO_GO。
 
-## 一、核心思想 / Core Idea
-未写明不等于已具备，有条件可行必须写清有哪些条件。Classify every resource into `已具备` / `可外协` / `需采购` / `不具备` and map every blocker to its plan version.
+## 一、核心判断
+可行性评估最常见的失败是用文字论证代替量化关口：默认仪器量程够用、预算与工期凭感觉、从不计算功效、危险品未审批也被放行。
+本技能把方案落到六道关口，每道关口只有 `pass`、`risk`、`fail`、`not_assessed` 四种状态，结论由规则机械推导，评审者能直接看到卡在哪一关。
 
-## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : 4-state resource & 3-verdict decision tree.
-- `checklists/ethics_and_time_audit.md` : sample, ethics, and lead-time checks.
-- `checklists/actionable_conditions.md` : concrete condition formatting.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+## 二、包内文件
+- `engine/verifier.py`：`--mode inspect | analyze | check`，`analyze` 输出六关口评分。
+- `checklists/decision_tree.md`：关口判定树。
+- `checklists/downgrade_options.md`：降级与补救方案。
+- `templates/output_template.json`：交付 JSON 骨架。
 
-## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+## 三、执行流程
+### 第 1 步 盘点输入
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-
-### Step 2 四态资源分类与可行性判定 Analyze
+确认找到 `case.json` 与方案文件。
+### 第 2 步 六关口评分
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_feas.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_gates.json
 ```
-
-### Step 3 交付与校验 Check
+阅读 `gate_scores`、`hard_blockers`、`risk_matrix`、`downgrade_plan`、`uncertainties`。
+### 第 3 步 契约校验
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
+要求 `passed: true`。
 
-## 四、红线 / Red Lines
-1. 不得把未在清单中出现的设备默认当成 `已具备`。Never assume unlisted resources are available.
-2. 不得只写“建议进一步确认”而不列具体条件。Never give vague `有条件可行` verdicts.
+## 四、判定规则
+1. **设备量程是硬关口**：所需量程必须完整落在仪器可用量程内；一半以上不匹配即 `fail` 并判 `NO_GO`。
+2. **预算与工期用利用率**：利用率=需求/容量，≤0.90 通过，≤1.00 风险，>1.00 失败；机时槽位不足直接判失败。
+3. **功效必须计算**：效应量 d 已知时每组所需样本量 = ceil(2·((1.96+0.8416)/d)²)；计划样本量低于其 70% 判失败。
+4. **对照须成对**：阳性与阴性（空白/溶剂）对照缺一为 `risk`。
+5. **安全审批是硬关口**：每项危险品都要有对应审批，任何未审批项都是阻断项。
+6. **缺信息不补全**：没有输入的关口写 `not_assessed`；全部未评估时结论是 `INSUFFICIENT_EVIDENCE` 而非 GO。
 
-## 五、示例 / Example (Clinical / Animal Study)
-3 versions: `v1` all `已具备` -> `可行`; `v2` flow-cytometer `可外协` -> `有条件可行`; `v3` BSL-3 suite `不具备` -> `暂不可行`.
-
-## 六、常见问答 / FAQ
-**Q 伦理审批尚未拿到怎么判？** 若在实验启动前可补齐则列为 `有条件可行` 的前置条件；若明确不具备则判 `暂不可行`。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：默认已具备 | 失败 B：空泛结论 |
+## 五、输出契约字段
+| 字段 | 类型 | 要求 |
 | :--- | :--- | :--- |
-| 现象 | 方案没写离心机就默认实验室有 | 只写“有条件可行”不写具体条件 |
-| 修复 | `--mode analyze` 对未知项默认标 `不具备` | 逐项列出 `可外协`/`需采购` 条件 |
+| `case_id` | string | 与 `/input/case.json` 完全一致 |
+| `status` | string | `completed` / `partial` |
+| `go_no_go_decision` | string | GO / CONDITIONAL_GO / NO_GO / INSUFFICIENT_EVIDENCE |
+| `gate_scores` | object | 六关口各自的比值与状态 |
+| `hard_blockers` | array | 单独即可否决的关口 |
+| `risk_matrix` | array | 关口、严重度 |
+| `downgrade_plan` | array | 具体降级措施 |
+| `uncertainties` | array | 未评估的关口 |
 
-## 八、交付前自检 / Final Checklist
-- [ ] All 3 versions classified with 4 resource states
-- [ ] Concrete conditions listed
-- [ ] `--mode check` printed `passed: true`
-
-
-## 九、输出契约与可追溯规范 / Output Contract & Traceability
-每次运行必须交付 `/app/output/result.json`，包含 `case_id`、`status`、`result`、`evidence` 与 `uncertainties`。
-- `evidence`：逐条指向 `/input` 中的具体文件名、行号、表名或公式编号。
-- `uncertainties`：如实记录缺失数据、未证实假设或超范围项，绝不编造。
-
-## 十、边界与异常处理速查 / Edge-Case Matrix
-| 边界场景 | 识别信号 | 处置动作 |
-| :--- | :--- | :--- |
-| 输入文件缺失 | `inspect` 文件数为 0 | 写入 `uncertainties`，绝不编造 |
-| 元数据标签冲突 | 实际文件内容与标签不符 | 以实际输入文件为准 |
-| 数值或域越界 | 校验器报错 | 如实标出，绝不静默篡改 |
-
-
-## Pre-Delivery Domain Verification Notes
-- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
-- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
-- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
-
-
-## Reproducibility & Audit Trail
-- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
-- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
-- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
-- Confirm the final `/app/output/result.json` passes the contract check before finishing.
-## 十一、实操诊断输出样例与复核要点 / Diagnostic Walkthrough
-在 `/input` 上依次执行盘点、分析与契约校验：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
-python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
+## 六、实例演练
+预算 5000，试剂合计 5600；烘箱需要 0–120 °C，但只有 20–100 °C。
+```json
+{"plan": {"budget": 5000, "reagents": [{"cost": 2800, "qty": 2}], "equipment": [{"name": "oven", "required_range": [0, 120], "available_range": [20, 100]}]}}
 ```
-交付前务必逐项核对 `/app/work/lzy_diag.json` 中的异常值、容差超限、缺失对照或未证实项，确保全部如实写入 `/app/output/result.json` 的 `evidence` 与 `uncertainties` 字段。
-## 十二、交付核对清单 / Delivery Verification Summary
-- 确认 `/app/work/` 中的诊断日志与 `/app/output/result.json` 中的主结果、证据定位完全一致。
-- 确认所有未报告项、未知单位、缺失对照或未证实原因均已如实写入 `uncertainties`，绝不编造。
-- 确认最终交付文件通过契约校验（`passed: true`）且未改动 `/input` 原始输入。
+引擎输出（节选）：
+```json
+{"go_no_go_decision": "NO_GO", "hard_blockers": ["equipment_range"]}
+```
+
+## 七、常见失败对照
+| 情形 | 处置 |
+| :--- | :--- |
+| 方案没有预算数字 | 预算关口写 `not_assessed` 并列入 uncertainties |
+| 效应量未知 | 不得猜 d，功效关口写 `not_assessed` |
+| 危险品无审批 | 安全关口失败，结论 `NO_GO` |
+| 只写了阴性对照 | 对照关口 `risk`，建议补阳性对照 |
+| 其余通过但一关未评估 | 结论 `CONDITIONAL_GO`，绝不写 GO |
+| 需要两台仪器同时占用 | 检查机时槽位，不足则排期失败 |
+
+## 八、交付前自检
+- [ ] 六道关口均有状态
+- [ ] 阻断项逐条列出
+- [ ] 功效计算写明输入
+- [ ] 降级方案具体而非套话
+- [ ] uncertainties 覆盖全部未评估关口
+- [ ] `--mode check` 返回 passed: true
+
+## 九、参考对照表
+
+### 六关口判定树 (l11)
+
+| 关口 | 输入键 | 通过 | 风险 | 失败 |
+| :--- | :--- | :--- | :--- | :--- |
+| 设备量程 | `equipment[].required_range/available_range` | 全部覆盖 | 一半以上覆盖 | 少于一半 |
+| 试剂预算 | `reagents[].cost*qty`、`budget` | ≤0.90 | ≤1.00 | >1.00 |
+| 排期与机时 | `timeline.required_days/available_days/slots` | ≤0.90 | ≤1.00 | >1.00 或槽位不足 |
+| 统计功效 | `effect_size`、`n_per_group` | n≥所需 | n≥70% | 更低 |
+| 对照设置 | `controls[]` | 阳性+阴性 | 缺其一 | 无 |
+| 安全合规 | `safety.hazards/approvals` | 全部审批 | - | 任一未审批 |
+
+阻断关口：设备量程与安全合规。比值 1.12 表示需求比现有容量多 12%。
+
+### 降级与补救方案 (l11)
+
+- 预算超支：减少一组重复、改用较低纯度试剂，或先做预实验。
+- 工期紧张：分两期执行，并优先预约瓶颈仪器。
+- 功效不足：增加每组样本，或明确当前样本只能检出更大的效应。
+- 对照缺失：先补齐缺失的对照再开展其他工作。
+- 安全未批：暂停相关步骤，待审批后再排期。
+每条方案都要写明修复了哪一关口以及遗留风险。
+
+## 十、诚实与可追溯
+`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。

@@ -1,13 +1,12 @@
-# Decision Tree: Feasibility Review
+# 六关口判定树 (l11)
 
-1. **Resource Triage**: `已具备` / `可外协` / `需采购` / `不具备`.
-2. **Verdict**:
-   - Any `不具备` -> `暂不可行`.
-   - Any `可外协` or `需采购` -> `有条件可行` (list exact conditions).
-   - All `已具备` -> `可行`.
+| 关口 | 输入键 | 通过 | 风险 | 失败 |
+| :--- | :--- | :--- | :--- | :--- |
+| 设备量程 | `equipment[].required_range/available_range` | 全部覆盖 | 一半以上覆盖 | 少于一半 |
+| 试剂预算 | `reagents[].cost*qty`、`budget` | ≤0.90 | ≤1.00 | >1.00 |
+| 排期与机时 | `timeline.required_days/available_days/slots` | ≤0.90 | ≤1.00 | >1.00 或槽位不足 |
+| 统计功效 | `effect_size`、`n_per_group` | n≥所需 | n≥70% | 更低 |
+| 对照设置 | `controls[]` | 阳性+阴性 | 缺其一 | 无 |
+| 安全合规 | `safety.hazards/approvals` | 全部审批 | - | 任一未审批 |
 
-
-## Common Pitfalls & Remediation
-- **Silent coercion**: Converting missing codes or unknown units without logging breaks auditability. Always quarantine or flag explicitly.
-- **Unreconciled summaries**: Reporting row counts or totals in prose that differ from the structured output. Always compute summaries directly from the final table.
-- **Overclaiming**: Treating prospective plans or unconfirmed hypotheses as observed experimental facts. Keep epistemic tiers strictly separated.
+阻断关口：设备量程与安全合规。比值 1.12 表示需求比现有容量多 12%。

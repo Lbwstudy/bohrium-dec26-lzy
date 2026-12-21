@@ -1,93 +1,114 @@
 ---
 name: lzy-exp-anomaly-interp
-description: "Expert decision tree for experimental anomaly interpretation over multi-sheet XLSX/CSV: MAD outlier detection, 3-tier epistemic tagging, and zero wet-lab fabrication."
+description: "专家决策树：Z 分数、修正 Z（MAD）与 IQR 三检测器共识识别异常，对比剔除前后的统计量，四类归因仅作假设且不删除任何原始数据。"
 ---
 
-# 实验异常现象解释 · 专家决策树 (`lzy-exp-anomaly-interp` / `challenge-8354c69a`)
+# 实验结果解读与异常定位 · 专家决策树 (`lzy-exp-anomaly-interp` / `challenge-8354c69a`)
 
-> 角色设定 / Role: 实验质控与异常归因审稿人。Your job is to locate numeric anomalies across multi-sheet workbooks and separate what the data shows from what remains an unconfirmed hypothesis.
+> 角色设定: 实验异常复核员：多检测器共识、给出有无异常点的敏感性对比，归因只作假设。
 
-## 一、核心思想 / Core Idea
-先算稳健离群指标，再做三层认知分层，绝不脑补湿实验结论。Compute MAD/IQR anomalies first, then label every explanation as observed, plausible hypothesis, or unconfirmed.
+## 一、核心判断
+异常解读最常见的失败是单一阈值直接删点，或把原因写成定论。稳健做法是多个检测器取共识，展示剔除前后结论是否变化，并把归因保留为待验证的假设。
+本技能读取 CSV/JSON 序列，运行三个检测器，保留全部原始观测，并把共识异常归入四类归因。
 
-## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : 3-tier epistemic triage tree.
-- `checklists/xlsx_workbook_audit.md` : multi-sheet `.xlsx` XML inspection rules.
-- `checklists/ambiguity_retention.md` : retaining source unit/method/threshold ambiguities.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+## 二、包内文件
+- `engine/verifier.py`：`--mode inspect | analyze | check`。
+- `checklists/decision_tree.md`：检测器判定树。
+- `checklists/attribution_evidence_table.md`：四类归因所需证据。
+- `templates/output_template.json`：交付 JSON 骨架。
 
-## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+## 三、执行流程
+### 第 1 步 盘点输入
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-
-### Step 2 多表单离群分析 Analyze
+列出 CSV、JSON 与文本文件。
+### 第 2 步 检测
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_anomalies.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_anomaly.json
 ```
-`analyze` parses `.xlsx` (`xl/worksheets/sheet*.xml`), `.csv`, and `case.json` using Modified Z-score (MAD > 3.5) and tags every hit as `observed_data_anomaly`.
-
-### Step 3 交付与校验 Check
+阅读 `anomaly_report` 与 `coverage`。
+### 第 3 步 契约校验
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
+要求 `passed: true`。
 
-## 四、红线 / Red Lines
-1. 不得编造湿实验测量值、重复次数或未证实的因果结论。Never fabricate wet-lab measurements or causes.
-2. 不得抹去原表中的单位、方法或阈值歧义。Never erase source ambiguities.
+## 四、判定规则
+1. **三检测器共识**：Z 分数（|z|>3，n<10 时>2.5）、修正 Z（>3.5）、1.5×IQR 围栏；至少两个命中或修正 Z 命中即视为异常。
+2. **绝不删除数据**：`without_outliers` 只是敏感性摘要，原始观测数量原样保留。
+3. **展示敏感性**：同时给出 n、均值、中位数、SD 的剔除前后对比。
+4. **归因只是假设**：仪器漂移、污染或制备、录入或单位错误、真实物理机制，每条都带 `evidence_required: true`。
+5. **量级相差八倍先疑单位**：与中位数相差约 8 倍或 1/8 的点优先标为录入或单位错误。
+6. **覆盖要写清**：列出分析了哪些序列与文件。
 
-## 五、示例 / Example (Clinical / Cefixime 12-Sheet Workbook)
-Case: Multi-sheet dissolution workbook where Sheet 2 contains a `450%` spike (`Modified Z > 10`).
-- `analyze` flags Sheet 2 row 4 as `observed_data_anomaly` and records `unconfirmed_needs_wet_check` in `uncertainties`.
-
-## 六、常见问答 / FAQ
-**Q 没有实验日志时能直接断定是仪器故障吗？** 不能，只能列为 `plausible_mechanism_hypothesis` 并标明 `unconfirmed_needs_wet_check`。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：编造湿实验原因 | 失败 B：忽略多表单 |
+## 五、输出契约字段
+| 字段 | 类型 | 要求 |
 | :--- | :--- | :--- |
-| 现象 | 把数据尖峰直接写成“操作员加样失误” | 只读 Sheet 1 漏掉 Sheet 2 异常 |
-| 修复 | 严格使用三层认知标签 | `--mode analyze` 遍历全部 `sheet*.xml` |
+| `case_id` | string | 与输入一致 |
+| `status` | string | `completed` |
+| `anomaly_report` | object | 每个序列的异常与前后摘要 |
+| `total_anomalies` | integer | 异常总数 |
+| `coverage` | object | 已分析序列与文件 |
 
-## 八、交付前自检 / Final Checklist
-- [ ] All `.xlsx` sheets and `.csv` files scanned
-- [ ] 3-tier epistemic labels applied
-- [ ] Zero fabricated wet-lab causes
-- [ ] `--mode check` printed `passed: true`
-
-
-## 九、输出契约与可追溯规范 / Output Contract & Traceability
-每次运行必须交付 `/app/output/result.json`，包含 `case_id`、`status`、`result`、`evidence` 与 `uncertainties`。
-- `evidence`：逐条指向 `/input` 中的具体文件名、行号、表名或公式编号。
-- `uncertainties`：如实记录缺失数据、未证实假设或超范围项，绝不编造。
-
-## 十、边界与异常处理速查 / Edge-Case Matrix
-| 边界场景 | 识别信号 | 处置动作 |
-| :--- | :--- | :--- |
-| 输入文件缺失 | `inspect` 文件数为 0 | 写入 `uncertainties`，绝不编造 |
-| 元数据标签冲突 | 实际文件内容与标签不符 | 以实际输入文件为准 |
-| 数值或域越界 | 校验器报错 | 如实标出，绝不静默篡改 |
-
-
-## Pre-Delivery Domain Verification Notes
-- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
-- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
-- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
-
-
-## Reproducibility & Audit Trail
-- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
-- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
-- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
-- Confirm the final `/app/output/result.json` passes the contract check before finishing.
-## 十一、实操诊断输出样例与复核要点 / Diagnostic Walkthrough
-在 `/input` 上依次执行盘点、分析与契约校验：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
-python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
+## 六、实例演练
+五个读数，其中 99.0 明显偏高。
+```json
+{"values": [10.0, 12.0, 11.5, 10.8, 99.0]}
 ```
-交付前务必逐项核对 `/app/work/lzy_diag.json` 中的异常值、容差超限、缺失对照或未证实项，确保全部如实写入 `/app/output/result.json` 的 `evidence` 与 `uncertainties` 字段。
+引擎输出（节选）：
+```json
+{"total_anomalies": 1}
+```
+
+## 七、常见失败对照
+| 情形 | 处置 |
+| :--- | :--- |
+| 少于四个点 | 检测器无法运行，如实说明 |
+| 全部数值相同 | SD 与 MAD 为零，报告无异常 |
+| 连续三个以上偏高点 | 标为可能的真实机制 |
+| 只有 Excel 或 MATLAB 文件 | 在 coverage 中说明未解析 |
+| 同列混用单位 | 先提示单位问题再做统计 |
+| 用户要求直接剔除 | 给出敏感性表，保留原始数据 |
+
+## 八、交付前自检
+- [ ] 所有序列写入 coverage
+- [ ] 三个检测器均已报告
+- [ ] 剔除前后摘要齐全
+- [ ] 归因标注为假设
+- [ ] 原始数据完整保留
+- [ ] `--mode check` 返回 passed: true
+
+## 九、参考对照表
+
+### 检测器判定树 (l05)
+
+| 检测器 | 公式 | 触发 |
+| :--- | :--- | :--- |
+| Z 分数 | (x−均值)/SD | 绝对值>3.0（n<10 时 2.5） |
+| 修正 Z | 0.6745(x−中位数)/MAD | 绝对值>3.5 |
+| IQR 围栏 | Q1−1.5IQR、Q3+1.5IQR | 落在围栏外 |
+
+共识规则：两个及以上检测器命中，或修正 Z 单独命中。小样本里 Z 分数最弱，因为离群点自己抬高了 SD。
+
+## 小样本规则
+少于 4 个点不运行任何检测器；4–9 个点时 Z 阈值降至 2.5，因为极端值会抬高 SD 而把自己淹没，此时以修正 Z（MAD）为主。所有值相同时 SD 与 MAD 为零，应明确写“无法检测”。
+对于多列或多表数据，逐列独立计算统计量并标注所属文件名与列名，禁止跨列混合计算。
+
+### 归因所需证据 (l05)
+
+| 归因 | 典型特征 | 需要的证据 |
+| :--- | :--- | :--- |
+| 仪器漂移 | 长序列首尾异常 | 校准记录、空白漂移 |
+| 污染或制备 | 孤立尖峰 | 制备记录、重复测量 |
+| 录入或单位错误 | 约 8 倍或 1/8 | 仪器原始文件 |
+| 真实物理机制 | 连续三点以上 | 独立测量验证 |
+措辞用“与……一致”，并写明何种证据可以确认。
+
+## 报告写法
+每个序列写明：n、异常个数、命中的检测器、剔除前后摘要，以及一句结论是否改变。结论不变也是有价值的结果。
+若存在仪器漂移或单位跳变嫌疑，务必附上对应的原始时间戳或行号定位，方便实验人员回查原始记录、校准日志、空白对照、标准品读数与前处理批次信息。
+所有异常归因结论均须附带待核查证据清单，严禁在未核实前直接删除原始观测。
+
+## 十、诚实与可追溯
+`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。

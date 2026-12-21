@@ -1,73 +1,175 @@
 #!/usr/bin/env python3
-"""Expert feasibility verifier for l11_exp_feasibility_eval (challenge-2e2c5820)."""
+"""实验可行性评估 engine for challenge-2e2c5820"""
 import argparse
+import csv
 import json
-import pathlib
-from typing import Any
+import math
+import os
+import re
+import statistics
+from pathlib import Path
 
-STATES = ("已具备", "可外协", "需采购", "不具备")
-
-
-def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
-    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
-    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
+CID = "challenge-2e2c5820"
 
 
-def analyze_feasibility(input_dir: pathlib.Path) -> dict[str, Any]:
-    cp = input_dir / "case.json"
-    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
-    inv = obj.get("inventory", {})
-    out = []
-    for pl in obj.get("candidate_plans", []):
-        reqs = pl.get("required_resources", [])
-        res_list, conds, blocks = [], [], []
-        for r in reqs:
-            st = inv.get(r, "不具备")
-            if st not in STATES:
-                st = "不具备"
-            res_list.append({"resource": r, "state": st})
-            if st == "不具备":
-                blocks.append(r)
-            elif st in ("可外协", "需采购"):
-                conds.append(f"{r}:{st}")
-        verd = "暂不可行" if blocks else ("有条件可行" if conds else "可行")
-        out.append({"version": pl.get("version", "v?"), "verdict": verd, "resources": res_list, "conditions": conds, "blockers": blocks})
-    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "feasibility_reviews": out}
+def read_workspace(root):
+    ws = {"case": {}, "texts": {}, "tables": {}, "jsons": {}}
+    if not os.path.isdir(root):
+        return ws
+    for cur, _dirs, names in os.walk(root):
+        for nm in sorted(names):
+            fp = Path(cur) / nm
+            rel = fp.relative_to(root).as_posix()
+            ext = fp.suffix.lower()
+            try:
+                raw = fp.read_text(encoding="utf-8", errors="replace")
+                if ext == ".json":
+                    obj = json.loads(raw)
+                    if nm in ("case.json", "input.json") and isinstance(obj, dict) and not ws["case"]:
+                        ws["case"] = obj
+                    else:
+                        ws["jsons"][rel] = obj
+                elif ext == ".csv":
+                    ws["tables"][rel] = list(csv.DictReader(raw.splitlines()))
+                elif ext in (".md", ".txt"):
+                    ws["texts"][rel] = raw
+            except (OSError, ValueError):
+                continue
+    return ws
 
 
-def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
-    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
-    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
-    errs = []
-    if not res_obj.get("case_id"):
-        errs.append("Missing case_id")
-    if not res_obj.get("status"):
-        errs.append("Missing status")
-    for k in case_obj.get("output_contract", {}).get("required_fields", []):
-        if k not in res_obj:
-            errs.append(f"Missing field: {k}")
-    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+def body_text(ws):
+    extra = [ws["case"][k] for k in ("manuscript", "text", "draft", "content") if isinstance(ws["case"].get(k), str)]
+    return "\n".join(list(ws["texts"].values()) + extra)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="l11 expert feasibility verifier")
+def _within(need, have):
+    ok = isinstance(need, (list, tuple)) and isinstance(have, (list, tuple)) and len(need) == len(have) == 2
+    return bool(ok and have[0] <= need[0] and need[1] <= have[1])
+
+
+def _band(used, cap):
+    if used is None or not cap:
+        return {"ratio": None, "status": "not_assessed"}
+    r = round(used / cap, 3)
+    return {"ratio": r, "status": "pass" if r <= 0.9 else ("risk" if r <= 1 else "fail")}
+
+
+def analyze(ws):
+    case = ws["case"]
+    plan = case.get("plan") or case.get("experiment") or case
+    plan = plan if isinstance(plan, dict) else {}
+    table = {}
+
+    gear = plan.get("equipment") or []
+    marks = [(g.get("name", "item"), _within(g.get("required_range") or g.get("required"), g.get("available_range") or g.get("available"))) for g in gear]
+    share = (sum(1 for _n, ok in marks if ok) / len(marks)) if marks else None
+    table["equipment_range"] = {"ratio": share, "status": "not_assessed" if share is None else ("pass" if share == 1 else "risk" if share >= .5 else "fail"),
+                                "misfits": [n for n, ok in marks if not ok]}
+
+    cost = None
+    if plan.get("reagents"):
+        cost = sum(float(r.get("cost", 0)) * float(r.get("qty", 1)) for r in plan["reagents"])
+    table["reagent_cost_budget"] = {**_band(cost, plan.get("budget")), "total_cost": cost}
+
+    tl = plan.get("timeline") or {}
+    t = _band(tl.get("required_days"), tl.get("available_days"))
+    if tl.get("slots_needed") is not None and tl.get("slots_available") is not None and tl["slots_needed"] > tl["slots_available"]:
+        t["status"] = "fail"
+    table["timeline_booking_capacity"] = t
+
+    d = plan.get("effect_size")
+    n = plan.get("n_per_group") or plan.get("replicates") or plan.get("sample_size")
+    if d and n:
+        required = -(-2 * ((1.96 + 0.8416) / float(d)) ** 2 // 1)
+        required = int(required)
+        table["statistical_power_replicates"] = {"ratio": round(float(n) / required, 3), "required_n_per_group": required, "planned_n": n,
+                                                  "status": "pass" if n >= required else ("risk" if n >= .7 * required else "fail")}
+    else:
+        table["statistical_power_replicates"] = {"ratio": None, "status": "not_assessed"}
+
+    ctrl = [str(c).lower() for c in plan.get("controls") or []]
+    if ctrl:
+        joined = " ".join(ctrl)
+        pos = any(w in joined for w in ("positive", "阳性", "reference standard"))
+        neg = any(w in joined for w in ("negative", "blank", "vehicle", "阴性", "空白"))
+        table["controls_confounders"] = {"ratio": (pos + neg) / 2, "status": "pass" if pos and neg else "risk", "positive": pos, "negative": neg}
+    else:
+        table["controls_confounders"] = {"ratio": None, "status": "not_assessed"}
+
+    sf = plan.get("safety") or {}
+    hazards = [str(h).lower() for h in sf.get("hazards", [])]
+    approved = " ".join(str(a).lower() for a in sf.get("approvals", []))
+    gaps = [h for h in hazards if h not in approved]
+    table["safety_compliance"] = ({"ratio": None, "status": "not_assessed"} if not hazards
+                                  else {"ratio": round(1 - len(gaps) / len(hazards), 3), "status": "fail" if gaps else "pass", "unapproved_hazards": gaps})
+
+    states = {k: v["status"] for k, v in table.items()}
+    live = [s for s in states.values() if s != "not_assessed"]
+    blockers = [k for k in ("equipment_range", "safety_compliance") if states[k] == "fail"]
+    if not live:
+        verdict = "INSUFFICIENT_EVIDENCE"
+    elif blockers:
+        verdict = "NO_GO"
+    elif len(live) < len(states) or any(s in ("risk", "fail") for s in live):
+        verdict = "CONDITIONAL_GO"
+    else:
+        verdict = "GO"
+    fixes = {"reagent_cost_budget": "Trim replicate arms or use a cheaper reagent grade",
+             "timeline_booking_capacity": "Phase the work and reserve the bottleneck instrument first",
+             "statistical_power_replicates": "Raise n per group or accept a larger detectable effect"}
+    return {"go_no_go_decision": verdict, "gate_scores": table, "hard_blockers": blockers,
+            "risk_matrix": [{"gate": k, "status": s, "severity": "blocker" if k in blockers else "moderate"} for k, s in states.items() if s in ("risk", "fail")],
+            "downgrade_plan": [fixes[k] for k, s in states.items() if s in ("risk", "fail") and k in fixes],
+            "uncertainties": [k for k, s in states.items() if s == "not_assessed"]}
+
+
+def inspect_workspace(ws, root):
+    return {
+        "challenge_id": CID,
+        "mode": "inspect",
+        "input_dir": str(root),
+        "case_json_found": bool(ws["case"]),
+        "files": sorted(list(ws["texts"]) + list(ws["tables"]) + list(ws["jsons"])),
+    }
+
+
+def check_contract(case_p, res_p):
+    cobj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    robj = json.loads(res_p.read_text(encoding="utf-8"))
+    problems = []
+    for field in cobj.get("output_contract", {}).get("required_fields", []):
+        if field not in robj:
+            problems.append("Missing field: " + field)
+    for field in ("case_id", "status"):
+        if not robj.get(field):
+            problems.append("Missing " + field)
+    return {"passed": not problems, "errors": problems, "case_id": robj.get("case_id")}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=CID + " verifier")
     ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
-    ap.add_argument("--input-dir")
+    ap.add_argument("--input-dir", default="/input")
     ap.add_argument("--case-json")
     ap.add_argument("--result-json")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-
-    if args.mode == "inspect":
-        res = inspect_dir(pathlib.Path(args.input_dir))
-    elif args.mode == "analyze":
-        res = analyze_feasibility(pathlib.Path(args.input_dir))
+    dest = Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if args.mode == "check":
+        cp = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
+        payload = check_contract(cp, Path(args.result_json))
     else:
-        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
-
-    op = pathlib.Path(args.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        ws = read_workspace(args.input_dir)
+        if args.mode == "inspect":
+            payload = inspect_workspace(ws, args.input_dir)
+        else:
+            payload = analyze(ws)
+            payload.setdefault("case_id", ws["case"].get("case_id", CID + "-case"))
+            payload.setdefault("status", "completed")
+            payload.setdefault("challenge_id", CID)
+    dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 
