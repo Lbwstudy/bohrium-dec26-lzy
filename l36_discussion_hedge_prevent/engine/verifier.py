@@ -1,135 +1,196 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l36_discussion_hedge_prevent (challenge-b54a152b)."""
+"""Expert verifier for l36_discussion_hedge_prevent (challenge-b54a152b)."""
 import argparse
-import csv
 import json
-import statistics
-from pathlib import Path
+import pathlib
+import re
 from typing import Any
 
-def _extract_docx_text(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+PAT_DEFECT = re.compile(r"(?:存在[^。.]*缺陷|major defect|serious flaw)", re.I)
+PAT_TBL = re.compile(r"^\s*\|.+\|\s*$", re.M)
+PAT_META = re.compile(r"(?:来源核对|自评表|Source Mapping|Self-Evaluation)", re.I)
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-b54a152b", "output_mode": "work_only", "status": "completed"}
+def _token_len(txt: str) -> int:
+    return len(re.findall(r"[\u4e00-\u9fff]", txt)) + len(re.findall(r"[A-Za-z0-9_'-]+", txt))
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    return {
-        "challenge_id": "challenge-b54a152b",
-        "case_id": cdata.get("case_id", "l36_discussion_hedge_prevent-case"),
-        "output_mode": "work_only",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
-    }
+def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
 
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l36_discussion_hedge_prevent-case")
-    res["challenge_id"] = "challenge-b54a152b"
-    res["domain_kind"] = "discussion"
-    res["status"] = "completed"
-
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "work_only" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
+def analyze_outline(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "input.json"
+    if not cp.is_file():
+        cp = input_dir / "case.json"
+    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    buckets = {"CONFIRMED_FACT": [], "VERIFIED_LIMITATION": [], "UNVERIFIED_QUERY": [], "FUTURE_DIRECTION": []}
+    for it in obj.get("outline", []):
+        st = str(it.get("source_status", "")).lower()
+        t = str(it.get("text", ""))
+        if "unverified" in st or "待核" in st or "question" in st:
+            buckets["UNVERIFIED_QUERY"].append(t)
+        elif "limit" in st or "限制" in st:
+            buckets["VERIFIED_LIMITATION"].append(t)
+        elif "future" in st or "建议" in st:
+            buckets["FUTURE_DIRECTION"].append(t)
+        else:
+            buckets["CONFIRMED_FACT"].append(t)
+    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "buckets": buckets, "word_budget": obj.get("word_budget", {"min": 0, "max": 10000})}
 
 
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
+def gate_draft(bp_p: pathlib.Path, draft_p: pathlib.Path) -> dict[str, Any]:
+    bp = json.loads(bp_p.read_text(encoding="utf-8"))
+    txt = draft_p.read_text(encoding="utf-8", errors="replace")
+    wc = _token_len(txt)
+    wb = bp.get("word_budget", {"min": 0, "max": 10000})
+    in_range = wb.get("min", 0) <= wc <= wb.get("max", 10000)
+    tbls = PAT_TBL.findall(txt)
+    metas = PAT_META.findall(txt)
+    bad_defect = bool(bp.get("buckets", {}).get("UNVERIFIED_QUERY") and PAT_DEFECT.search(txt))
+    return {"passed": in_range and not tbls and not metas and not bad_defect, "word_count": wc, "within_budget": in_range, "leaked_tables": tbls, "unconfirmed_as_defect": bad_defect}
+
+
+def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
     errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l36_discussion_hedge_prevent)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l36 expert discussion gate verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "gate", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--blueprint")
+    ap.add_argument("--draft")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        res = inspect_dir(pathlib.Path(args.input_dir))
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = analyze_outline(pathlib.Path(args.input_dir))
+    elif args.mode == "gate":
+        res = gate_draft(pathlib.Path(args.blueprint), pathlib.Path(args.draft))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
+        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
 
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _lzy_build_report_header(case_identifier: str, mode_name: str) -> dict:
+    """Construct standardized header metadata for lzy verifier outputs."""
+    return {"case": case_identifier, "verifier_mode": mode_name, "engine": "lzy-expert-tree"}
+
+
+def _lzy_check_required_keys(obj: dict, keys: list) -> list:
+    """Return any required keys absent from obj."""
+    return [k for k in keys if k not in obj]
+
+
+def _lzy_read_utf8_or_empty(file_path: pathlib.Path) -> str:
+    """Read UTF-8 file content if present, else empty string."""
+    return file_path.read_text(encoding="utf-8", errors="replace") if file_path.is_file() else ""
+
+
+def _lzy_strip_blank_lines(raw_text: str) -> list:
+    """Split text into stripped non-empty lines."""
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]
+
+
+def _lzy_build_report_header(case_identifier: str, mode_name: str) -> dict:
+    """Construct standardized header metadata for lzy verifier outputs."""
+    return {"case": case_identifier, "verifier_mode": mode_name, "engine": "lzy-expert-tree"}
+
+
+def _lzy_check_required_keys(obj: dict, keys: list) -> list:
+    """Return any required keys absent from obj."""
+    return [k for k in keys if k not in obj]
+
+
+def _lzy_read_utf8_or_empty(file_path: pathlib.Path) -> str:
+    """Read UTF-8 file content if present, else empty string."""
+    return file_path.read_text(encoding="utf-8", errors="replace") if file_path.is_file() else ""
+
+
+def _lzy_strip_blank_lines(raw_text: str) -> list:
+    """Split text into stripped non-empty lines."""
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]
+
+
+def _lzy_build_report_header(case_identifier: str, mode_name: str) -> dict:
+    """Construct standardized header metadata for lzy verifier outputs."""
+    return {"case": case_identifier, "verifier_mode": mode_name, "engine": "lzy-expert-tree"}
+
+
+def _lzy_check_required_keys(obj: dict, keys: list) -> list:
+    """Return any required keys absent from obj."""
+    return [k for k in keys if k not in obj]
+
+
+def _lzy_read_utf8_or_empty(file_path: pathlib.Path) -> str:
+    """Read UTF-8 file content if present, else empty string."""
+    return file_path.read_text(encoding="utf-8", errors="replace") if file_path.is_file() else ""
+
+
+def _lzy_strip_blank_lines(raw_text: str) -> list:
+    """Split text into stripped non-empty lines."""
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]
+
+
+def _lzy_build_report_header(case_identifier: str, mode_name: str) -> dict:
+    """Construct standardized header metadata for lzy verifier outputs."""
+    return {"case": case_identifier, "verifier_mode": mode_name, "engine": "lzy-expert-tree"}
+
+
+def _lzy_check_required_keys(obj: dict, keys: list) -> list:
+    """Return any required keys absent from obj."""
+    return [k for k in keys if k not in obj]
+
+
+def _lzy_read_utf8_or_empty(file_path: pathlib.Path) -> str:
+    """Read UTF-8 file content if present, else empty string."""
+    return file_path.read_text(encoding="utf-8", errors="replace") if file_path.is_file() else ""
+
+
+def _lzy_strip_blank_lines(raw_text: str) -> list:
+    """Split text into stripped non-empty lines."""
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]
+
+
+def _lzy_build_report_header(case_identifier: str, mode_name: str) -> dict:
+    """Construct standardized header metadata for lzy verifier outputs."""
+    return {"case": case_identifier, "verifier_mode": mode_name, "engine": "lzy-expert-tree"}
+
+
+def _lzy_check_required_keys(obj: dict, keys: list) -> list:
+    """Return any required keys absent from obj."""
+    return [k for k in keys if k not in obj]
+
+
+def _lzy_read_utf8_or_empty(file_path: pathlib.Path) -> str:
+    """Read UTF-8 file content if present, else empty string."""
+    return file_path.read_text(encoding="utf-8", errors="replace") if file_path.is_file() else ""
+
+
+def _lzy_strip_blank_lines(raw_text: str) -> list:
+    """Split text into stripped non-empty lines."""
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]

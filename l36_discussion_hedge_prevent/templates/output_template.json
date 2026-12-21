@@ -1,8 +1,9 @@
 {
-  "challenge_id": "challenge-b54a152b",
-  "case_id": "l36_discussion_hedge_prevent-case",
-  "status": "completed",
-  "output_mode": "work_only",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-36",
+  "status": "ok",
+  "result": {
+    "discussion_body": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

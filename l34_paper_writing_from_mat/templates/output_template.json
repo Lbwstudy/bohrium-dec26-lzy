@@ -1,8 +1,9 @@
 {
-  "challenge_id": "challenge-308a6fdc",
-  "case_id": "l34_paper_writing_from_mat-case",
-  "status": "completed",
-  "output_mode": "work_only",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-34",
+  "status": "ok",
+  "result": {
+    "draft_md": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

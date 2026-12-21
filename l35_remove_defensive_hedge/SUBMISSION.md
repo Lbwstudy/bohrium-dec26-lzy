@@ -1,13 +1,10 @@
-# SUBMISSION — 消除学术写作中的冗余防御性套话 (`challenge-44dab433`)
+# SUBMISSION.md — lzy-remove-defensive-hedge (challenge-44dab433)
 
 ## 好任务
-本 Skill 面向 **消除学术写作中的冗余防御性套话**（`challenge-44dab433`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+临床与生物医学论文讨论改写时，需清除无据疑虑与空泛退让，同时严格保住非随机设计边界、阴性结果与锁定片段。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | diff | check`）逐句区分三类冗余设防与四类受保护边界，并通过 `--mode diff` 核验锁定片段与数字零丢失。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成临床观察性队列稿件上实测通过，能准确锁定边界句并拦截锁定片段篡改。

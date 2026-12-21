@@ -1,13 +1,10 @@
-# SUBMISSION — 保留学术原意的忠实去AI味改写 (`ai-e194e609`)
+# SUBMISSION.md — lzy-ai-faithful-rewrite (ai-e194e609)
 
 ## 好任务
-本 Skill 面向 **保留学术原意的忠实去AI味改写**（`ai-e194e609`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+生态与教育学稿件保真改写要求仅改 `E01`–`E08`，保住数字、引文与“拟验证/已完成”状态。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 原生 `.docx` XML 核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | fidelity | check`）构建锁定账本并拦截丢数与状态拔高。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含 `E01`–`E02`、`14.2%` 与 `拟验证` 标记的合成 `.docx` 上实测通过。

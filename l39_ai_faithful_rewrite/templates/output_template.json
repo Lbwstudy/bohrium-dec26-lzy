@@ -1,8 +1,9 @@
 {
-  "challenge_id": "ai-e194e609",
-  "case_id": "l39_ai_faithful_rewrite-case",
-  "status": "completed",
-  "output_mode": "work_only",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-39",
+  "status": "ok",
+  "result": {
+    "rewrites": []
+  },
+  "evidence": [],
+  "uncertainties": []
 }

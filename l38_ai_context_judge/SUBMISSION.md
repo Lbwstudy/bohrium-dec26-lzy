@@ -1,13 +1,10 @@
-# SUBMISSION — AI特征的语境判别(应修改/应保留) (`ai-53cb5f80`)
+# SUBMISSION.md — lzy-ai-context-judge (ai-53cb5f80)
 
 ## 好任务
-本 Skill 面向 **AI特征的语境判别(应修改/应保留)**（`ai-53cb5f80`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+临床与生态学稿件中，脚本命中的 AI 特征往往承担定义、方法顺序或适用边界。本任务要求严格二元判别（`应修改`/`应保留`），不改写原文、不越界。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 原生 `.docx` XML 核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | validate | check`）提取黄色高亮锚点并校验二元标签与候选覆盖率。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含黄色高亮 `C01-1..C01-3` 的合成 `.docx` 上实测通过，准确提取锚点并拦截非二元标签。

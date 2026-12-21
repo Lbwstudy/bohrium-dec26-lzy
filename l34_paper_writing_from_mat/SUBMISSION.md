@@ -1,13 +1,10 @@
-# SUBMISSION — 基于科研材料的IMRaD论文起草 (`challenge-308a6fdc`)
+# SUBMISSION.md — lzy-paper-writing-from-mat (challenge-308a6fdc)
 
 ## 好任务
-本 Skill 面向 **基于科研材料的IMRaD论文起草**（`challenge-308a6fdc`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+临床与科研论文从原始材料成文时，需保证所有数值、样本量与引文有据可查，缺项显式标 `[GAP]`，并交付完整可编辑正文而非提纲。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | audit | check`）支持 `.docx` XML、`.csv/.tsv` 与 `.bib/.md` 事实提取，并用 `--mode audit` 自动拦截无据数字与孤立引文。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成 `.docx` + `.csv` + `.md` 材料与含故意错误数字/引文的草稿上实测通过，准确检出 `ungrounded_numbers` 与 `orphan_citations`。

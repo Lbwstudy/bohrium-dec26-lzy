@@ -1,13 +1,10 @@
-# SUBMISSION — 科学图表结构化阅读与定量解读 (`challenge-f35e4ca5`)
+# SUBMISSION.md — lzy-sci-figure-interp (challenge-f35e4ca5)
 
 ## 好任务
-本 Skill 面向 **科学图表结构化阅读与定量解读**（`challenge-f35e4ca5`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+临床与生物医学图表解析要求读准线性/对数/双纵轴、提取误差线与显著性标记、区分直接读数与推断，并对未提供原图的图注明确留白不编造。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`checklists/decision_tree.md` 与 `checklists/evidence_and_gaps.md` 规范三层证据标注与缺失图注处理，`engine/verifier.py`（`--mode inspect | analyze | check`）结合 Pillow 与 NumPy 自动分析图像像素与表格单位并检测 `missing_visual_gaps`。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+在合成多曲线图、CSV 误差表与缺失图注的测试中实测通过，能够稳定输出结构化定位并拦截非法证据标签。

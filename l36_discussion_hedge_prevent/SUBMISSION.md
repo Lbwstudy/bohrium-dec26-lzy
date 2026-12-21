@@ -1,13 +1,10 @@
-# SUBMISSION — 讨论起草中的冗余防御性表达预防 (`challenge-b54a152b`)
+# SUBMISSION.md — lzy-discussion-hedge-prevent (challenge-b54a152b)
 
 ## 好任务
-本 Skill 面向 **讨论起草中的冗余防御性表达预防**（`challenge-b54a152b`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+医学与科研论文讨论起草时，需防止把提纲中的待核实问题写成既定缺陷，并确保交付干净的讨论正文而不附带来源表。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | gate | check`）完成四桶分流，并用 `--mode gate` 校验字数区间与正文零表格泄露。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成提纲与字数预算 `[80, 140]` 案例上实测通过，成功拦截泄露表格与超限字数。

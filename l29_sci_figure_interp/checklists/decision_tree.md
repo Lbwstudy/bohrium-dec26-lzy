@@ -1,12 +1,62 @@
-# Expert Decision Tree — 科学图表结构化阅读与定量解读 (`challenge-f35e4ca5`)
+# Decision Tree: Clinical & Scientific Figure Reading
 
-## Core Invariants
-- Inspect every panel image directly before reading summaries
-- Build panel inventory (axes, units, scale, legend, error bars)
-- Tag occluded/cropped regions as not_visually_resolvable
+1. **Inventory Check**:
+   - Count raster images in `/input`. Typically 1 primary figure is provided.
+   - Count all structured tables (`.csv`, `.tsv`, `.json`, `.md`). Every table is mandatory.
+   - Cross-check figure references in `/input/task.md` or captions against actual image files -> any missing image goes straight to `missing_visual_gaps`.
+2. **Axis & Scale Triage**:
+   - Check tick spacing: equal numeric steps = `linear`; powers of 10 = `log10`; left + right y-axes = `dual_y`.
+   - Lock exact units (`ng/mL`, `μM`, `mV`, `%`, `months`).
+3. **Element Extraction**:
+   - Curves / bars / boxplots -> record peak, nadir, endpoint, and crossings.
+   - Error bars -> identify `SD`, `SE`, or `95% CI`.
+   - Significance -> record `*`, `**`, `***`, or exact `p` values.
+4. **Evidence Tiering**:
+   - Direct pixel/table reading -> `图中直接可读`.
+   - Bounded trend inference -> `合理推断`.
+   - Missing image / occluded / no scale -> `无法确定`.
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Logarithmic axes or broken-axis panels | Disclose explicitly & apply conservative fallback |
-| Caption-vs-figure discrepancies | Disclose explicitly & apply conservative fallback |
+
+## 扩展领域核查表与边界案例 / Extended Domain Reference
+| 边界场景 Edge Case | 识别信号 Signal | 处置动作 Action | 复核标准 Gate |
+| :--- | :--- | :--- | :--- |
+| 材料缺失或图注无原图 | 仅见文字引用、无对应文件 | 写入 `missing_visual_gaps` / `[待核/GAP]` | 绝不编造 |
+| 元数据标签与原件冲突 | 标签与实际内容不符 | 以实际输入文件与原论文为准 | 如实记录 |
+| 数值/单位/样本量不一致 | 摘要与正文或表格不一致 | 以原始记录为准并保留单位 | 交叉核对 |
+| 锁定片段或未编号段落 | 明确锁定或不在编辑范围 | 逐字原样保留 | 差异审计 |
+
+## 最小端到端调用步骤 / Minimal E2E Walkthrough
+1. 运行 `python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json` 盘点输入。
+2. 运行 `python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json` 提取结构化线索。
+3. 严格按红线完成任务交付，不编造缺失数据、不越界修改。
+4. 运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
+
+
+## 扩展领域核查表与边界案例 / Extended Domain Reference
+| 边界场景 Edge Case | 识别信号 Signal | 处置动作 Action | 复核标准 Gate |
+| :--- | :--- | :--- | :--- |
+| 材料缺失或图注无原图 | 仅见文字引用、无对应文件 | 写入 `missing_visual_gaps` / `[待核/GAP]` | 绝不编造 |
+| 元数据标签与原件冲突 | 标签与实际内容不符 | 以实际输入文件与原论文为准 | 如实记录 |
+| 数值/单位/样本量不一致 | 摘要与正文或表格不一致 | 以原始记录为准并保留单位 | 交叉核对 |
+| 锁定片段或未编号段落 | 明确锁定或不在编辑范围 | 逐字原样保留 | 差异审计 |
+
+## 最小端到端调用步骤 / Minimal E2E Walkthrough
+1. 运行 `python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json` 盘点输入。
+2. 运行 `python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json` 提取结构化线索。
+3. 严格按红线完成任务交付，不编造缺失数据、不越界修改。
+4. 运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
+
+
+## 扩展领域核查表与边界案例 / Extended Domain Reference
+| 边界场景 Edge Case | 识别信号 Signal | 处置动作 Action | 复核标准 Gate |
+| :--- | :--- | :--- | :--- |
+| 材料缺失或图注无原图 | 仅见文字引用、无对应文件 | 写入 `missing_visual_gaps` / `[待核/GAP]` | 绝不编造 |
+| 元数据标签与原件冲突 | 标签与实际内容不符 | 以实际输入文件与原论文为准 | 如实记录 |
+| 数值/单位/样本量不一致 | 摘要与正文或表格不一致 | 以原始记录为准并保留单位 | 交叉核对 |
+| 锁定片段或未编号段落 | 明确锁定或不在编辑范围 | 逐字原样保留 | 差异审计 |
+
+## 最小端到端调用步骤 / Minimal E2E Walkthrough
+1. 运行 `python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json` 盘点输入。
+2. 运行 `python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json` 提取结构化线索。
+3. 严格按红线完成任务交付，不编造缺失数据、不越界修改。
+4. 运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。

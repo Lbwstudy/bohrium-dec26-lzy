@@ -1,8 +1,9 @@
 {
-  "challenge_id": "challenge-7817b701",
-  "case_id": "l40_writing_boundary_switch-case",
-  "status": "completed",
-  "output_mode": "work_only",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-40",
+  "status": "ok",
+  "result": {
+    "response": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,8 +1,9 @@
 {
-  "challenge_id": "ai-53cb5f80",
-  "case_id": "l38_ai_context_judge-case",
-  "status": "completed",
-  "output_mode": "work_only",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-38",
+  "status": "ok",
+  "result": {
+    "judgments": []
+  },
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,13 +1,10 @@
-# SUBMISSION — 科研写作边界切换与受保护片段锁定 (`challenge-7817b701`)
+# SUBMISSION.md — lzy-writing-boundary-switch (challenge-7817b701)
 
 ## 好任务
-本 Skill 面向 **科研写作边界切换与受保护片段锁定**（`challenge-7817b701`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+多轮科研写作对话中需精准区分忠实翻译、投稿清稿、局部授权与歧义澄清，并随新附件切换版本。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 边界调度核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | guard | check`）以 SHA-256 绑定版本并拆分原子子任务。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在 T1 双用途、T2 歧义追问、T3 切换 `editor-source-v2.json` 的三轮序列上实测通过。
