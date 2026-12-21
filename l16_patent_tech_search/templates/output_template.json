@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-ad3e9357",
-  "case_id": "l16_patent_tech_search-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-16",
+  "status": "ok",
+  "family_count": 2,
+  "evidence": [],
+  "uncertainties": []
 }

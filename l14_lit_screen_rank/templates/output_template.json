@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-2dd1f64c",
-  "case_id": "l14_lit_screen_rank-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-14",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

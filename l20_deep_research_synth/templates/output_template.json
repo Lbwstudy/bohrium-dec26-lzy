@@ -1,8 +1,7 @@
 {
-  "challenge_id": "agent-f8fb8bda",
-  "case_id": "l20_deep_research_synth-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-20",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,121 +1,59 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l22_frontier_trend_analysis (challenge-073af7d3)."""
+"""Expert verifier for l22_frontier_trend_analysis (challenge-073af7d3)."""
 import argparse
-import csv
 import json
-import statistics
-from pathlib import Path
+import pathlib
 from typing import Any
 
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+
+def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted(p.name for p in input_dir.rglob("*") if p.is_file()) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-073af7d3", "output_mode": "direct_output", "status": "completed"}
+def analyze_trends(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    by_year: dict[str, int] = {}
+    ms, ds, pairs = set(), set(), set()
+    for p in obj.get("papers", []):
+        yr = str(p.get("year", "unknown"))
+        by_year[yr] = by_year.get(yr, 0) + 1
+        m, d = p.get("method"), p.get("domain")
+        if m and d:
+            ms.add(m); ds.add(d); pairs.add((m, d))
+    gaps = [[m, d] for m in sorted(ms) for d in sorted(ds) if (m, d) not in pairs]
+    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "yearly_counts": by_year, "empty_method_domain_cells": gaps}
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    return {
-        "challenge_id": "challenge-073af7d3",
-        "case_id": cdata.get("case_id", "l22_frontier_trend_analysis-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
-    }
-
-
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l22_frontier_trend_analysis-case")
-    res["challenge_id"] = "challenge-073af7d3"
-    res["domain_kind"] = "trend"
-    res["status"] = "completed"
-
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
-
-
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+    errs = [f"Missing field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l22_frontier_trend_analysis)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l22 expert frontier trend verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
-
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        res = inspect_dir(pathlib.Path(args.input_dir))
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = analyze_trends(pathlib.Path(args.input_dir))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
-
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

@@ -1,13 +1,10 @@
-# SUBMISSION — 深度研究多源证据综合与冲突消解 (`agent-f8fb8bda`)
+# SUBMISSION.md — lzy-deep-research-synth (agent-f8fb8bda)
 
 ## 好任务
-本 Skill 面向 **深度研究多源证据综合与冲突消解**（`agent-f8fb8bda`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+拆解子问题并绑定证据矩阵，无来源支撑的子问题必须标为 `evidence_gap`。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+`engine/verifier.py` 实现确定性核查。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成案例上完成 E2E 实测通过。

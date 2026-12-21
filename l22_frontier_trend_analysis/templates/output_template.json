@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-073af7d3",
-  "case_id": "l22_frontier_trend_analysis-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-22",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

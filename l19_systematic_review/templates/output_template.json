@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-51977f9b",
-  "case_id": "l19_systematic_review-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-19",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-95061011",
-  "case_id": "l18_multidoc_compare-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-18",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

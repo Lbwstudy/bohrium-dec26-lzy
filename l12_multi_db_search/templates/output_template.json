@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-5c918ff0",
-  "case_id": "l12_multi_db_search-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-12",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

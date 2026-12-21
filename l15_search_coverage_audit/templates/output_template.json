@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-0467f5db",
-  "case_id": "l15_search_coverage_audit-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-15",
+  "status": "ok",
+  "recall": 0.5,
+  "evidence": [],
+  "uncertainties": []
 }

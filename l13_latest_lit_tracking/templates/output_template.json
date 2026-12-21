@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-1e85736f",
-  "case_id": "l13_latest_lit_tracking-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-13",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }
