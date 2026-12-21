@@ -97,3 +97,7 @@ Candidate `C01-2`: *"However, this association was not observed in patients aged
 - Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
 - Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
 - Confirm all locked spans and required negative/design boundaries remain intact.
+
+## 八、二元判别边界与学术功能保护细则
+- **严格二选一**：每项候选仅输出 `应修改` 或 `应保留`，附带观察到的表达特征、语境功能、可回查依据与处理方向；绝不改写原文，绝不擅自扩大候选范围。
+- **保护清单**：承担正式定义、方法步骤顺序、证据范围限定、对照实验结果对比的正常学术表达，即使命中形式特征也必须判为 `应保留`。

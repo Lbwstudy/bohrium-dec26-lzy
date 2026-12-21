@@ -79,3 +79,8 @@ python3 engine/verifier.py --mode check --case-json /input/case.json --result-js
 ## 八、常见边界问答 / Domain Q&A
 - **Q1：遇到 `ICH E9` 与 `CONSORT 2010` 对同一术语表述略有差异怎么办？** 并列两个来源定位，说明各自适用场景（监管申报 vs 随机对照报告规范）。
 - **Q2：卡片里没有的术语可以凭记忆补全吗？** 严禁。必须进入 `pending-verification.json` 并写明所需证据。
+
+## 六、C01–C03 术语库构建与维护实操边界
+- **C01 审计**：按大小写/连字符/空格归一化查重，无来源旧注与存疑译名一律转入 `pending_verification`。
+- **C02 建库**：6 个主题必须附带本地卡片原文摘录、`locator` 与 `usage_boundary`，并诚实声明“仅基于本地卡片离线构建”。
+- **C03 维护**：完整覆盖 6 项请求（孔容核对、同形异写合并保留 `status: merged` 与 `merged_into`、同文献双词条区分、IUPAC 孔径边界 `< 2 nm`/`2–50 nm`/`> 50 nm`、滞后环词条分流、缺全文影响说明）。

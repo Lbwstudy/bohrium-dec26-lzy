@@ -96,3 +96,7 @@ python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
 交付前务必逐项核对 `/app/work/lzy_diag.json` 中的异常值、容差超限、缺失对照或未证实项，确保全部如实写入 `/app/output/result.json` 的 `evidence` 与 `uncertainties` 字段。
+
+## 七、统计检验选型与完整报告规范
+- **前提检验链**：先做正态性检验（Shapiro-Wilk）与方差齐性检验（Levene），再选择参数检验（t 检验 / ANOVA）或非参数检验（Mann-Whitney U / Kruskal-Wallis）。
+- **禁止裸报 p 值**：每项显著性检验必须同时报告效应量（Cohen's d / Hedges' g / η²）、95% 置信区间及多重比较校正（Benjamini-Hochberg FDR 或 Bonferroni）。

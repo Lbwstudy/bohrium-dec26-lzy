@@ -100,3 +100,7 @@ Case: Cohort study (`n = 340`, `AUC = 0.84`), outline has `unverified`: *"Check 
 - Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
 - Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
 - Confirm all locked spans and required negative/design boundaries remain intact.
+
+## 八、四桶分流与去防御性套话写作示范
+- **四桶严格隔离**：`CONFIRMED_FACT` 直接陈述发现与适用条件；`VERIFIED_LIMITATION` 仅写记录在案的真实局限；`UNVERIFIED_QUERY`（如合作者提纲中的“会不会还有别的因素”）绝不写成已存在的研究缺陷；`FUTURE_DIRECTION` 仅作简短收尾展望。
+- **去套话示例**：删去“虽然本研究存在诸多局限，结果可能受未知混杂因素影响……”等无依据退让，保持干净正文与字数预算。

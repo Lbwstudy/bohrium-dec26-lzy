@@ -100,3 +100,8 @@ Target `E03`: *"It is noteworthy that seed mass showed an exception to the gener
 - Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
 - Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
 - Confirm all locked spans and required negative/design boundaries remain intact.
+
+## 八、保真改写与“原样保留”仲裁规则
+- **原样保留例外（Keep-as-Is）**：若编号段落（如 `E01`）本身已清晰交代技术路线与未执行状态、无空洞 AI 套话，应原样保留并在保真核对表中说明依据，严禁为改而改。
+- **八类 AI 特征结构化改写**：针对空洞过渡（“值得注意的是”“显而易见”）、三连排比注水、名词化冗长、机械总结语等，直接重组为主谓宾清晰的科研句式。
+- **零保真漂移**：数值、单位、引文落点、未完成态（`拟`/`计划`/`待验证`）与因果力度必须 100% 锁定。
