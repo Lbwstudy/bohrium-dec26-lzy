@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-2bfd9194",
-  "case_id": "l23_file_ingest_version-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-23",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

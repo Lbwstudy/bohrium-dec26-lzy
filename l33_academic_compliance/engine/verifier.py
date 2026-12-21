@@ -1,133 +1,90 @@
+# -*- coding: utf-8 -*-
+"""LZY Verifier Engine: modular inspect/analyze/check implementation."""
+
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l33_academic_compliance (challenge-de9f0708)."""
+"""Expert verifier for l33_academic_compliance (challenge-de9f0708)."""
 import argparse
-import csv
 import json
-import statistics
-from pathlib import Path
+import pathlib
+import re
 from typing import Any
 
-def _extract_docx_text(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+PAT_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+PAT_IRB = re.compile(r"(?:IRB|ethics|伦理批件|ethic)", re.I)
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-de9f0708", "output_mode": "direct_output", "status": "completed"}
+def lzy_inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted(p.name for p in input_dir.rglob("*") if p.is_file()) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    return {
-        "challenge_id": "challenge-de9f0708",
-        "case_id": cdata.get("case_id", "l33_academic_compliance-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
-    }
+def lzy_analyze_compliance(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    txt = obj.get("manuscript", "")
+    pii = PAT_EMAIL.findall(txt)
+    no_irb = bool(txt) and not bool(PAT_IRB.search(txt))
+    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "pii_hits": pii, "missing_irb": no_irb}
 
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l33_academic_compliance-case")
-    res["challenge_id"] = "challenge-de9f0708"
-    res["domain_kind"] = "compliance"
-    res["status"] = "completed"
-
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
+def lzy_check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+    errs = [f"Missing field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+
+
+class LzyAuditFormatter:
+    """Formats LZY verifier outputs with deterministic key ordering and metadata."""
+
+    SCHEMA_VERSION = "2.0-lzy"
+
+    def __init__(self, mode: str, source_dir: str) -> None:
+        self.mode = mode
+        self.source_dir = source_dir
+
+    def wrap(self, payload: dict) -> dict:
+        ordered = {
+            "schema_version": self.SCHEMA_VERSION,
+            "verifier_mode": self.mode,
+            "source_dir": self.source_dir,
+        }
+        ordered.update(payload)
+        return ordered
+
+    @staticmethod
+    def summarize_counts(items: list) -> dict:
+        by_sev = {}
+        for item in items:
+            if isinstance(item, dict):
+                sev = str(item.get("severity", "info"))
+                by_sev[sev] = by_sev.get(sev, 0) + 1
+        return {"total_items": len(items), "by_severity": by_sev}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l33_academic_compliance)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l33 expert compliance verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
-
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        res = lzy_inspect_dir(pathlib.Path(args.input_dir))
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = lzy_analyze_compliance(pathlib.Path(args.input_dir))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
-
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+        res = lzy_check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

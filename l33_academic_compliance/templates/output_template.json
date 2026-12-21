@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-de9f0708",
-  "case_id": "l33_academic_compliance-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-33",
+  "status": "ok",
+  "pii_hits": [],
+  "evidence": [],
+  "uncertainties": []
 }

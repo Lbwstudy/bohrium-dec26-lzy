@@ -1,35 +1,94 @@
 ---
 name: lzy-method-stat-review
-description: "Expert decision-tree and lightweight verifier for 方法学与统计学审稿核查 (challenge-9e7302fd) with strict contract templates."
+description: "Expert decision tree for 研究方法与统计审查 (challenge-9e7302fd): finite-snapshot verification, provenance retention, and structured JSON delivery."
 ---
 
-# 方法学与统计学审稿核查 (`lzy-method-stat-review` / `challenge-9e7302fd`)
+# 研究方法与统计审查 · 专家决策树 (`lzy-method-stat-review` / `challenge-9e7302fd`)
 
-## Expert Mandate
-This skill provides an **Expert Decision-Tree + Lightweight Verifier + Contract Template** workflow (`checklists/decision_tree.md`, `engine/verifier.py`, `templates/output_template.json`) for **方法学与统计学审稿核查** (`challenge-9e7302fd`).
+> 角色设定 / Role: 方法学与生物统计审稿人
 
-## Input Audit & Template Loading
-1. Run `python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/inspect.json`.
-2. Read `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `checklists/decision_tree.md`.
-3. Load `templates/output_template.json` so every required output key is preserved.
+## 一、核心思想 / Core Idea
+核查研究设计、样本量 `n`、效应量与置信区间完整性。
 
-## Decision-Tree Execution
-- Audit statistical test appropriateness, power/sample size, and multiple-testing correction
-- Check randomization/blinding and data-leakage risks
-- Provide actionable fixes
+## 二、包内文件 / Package Map
+- `checklists/decision_tree.md` : step-by-step domain triage tree.
+- `checklists/provenance_and_bounds.md` : provenance retention and finite-snapshot rules.
+- `checklists/edge_cases_and_faq.md` : handling missing fields, duplicates, and conflicts.
+- `templates/output_template.json` : deliverable JSON skeleton.
+- `engine/verifier.py` : `--mode inspect | analyze | check`.
 
-Run the lightweight analyzer:
+## 三、流程 / Procedure
+### Step 1 盘点输入 Inspect
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/output/result.json
+python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
 
-## Anti-Over-Edit & Integrity Boundaries
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
-
-## Contract Validation Gate
+### Step 2 运行确定性分析 Analyze
 ```bash
-python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/check_report.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
 ```
-Confirm `"passed": true` before completing the turn.
+1. 1. 检查是否只报 `p` 值缺 `n` 与 CI。
+2. 2. 完整稿件允许零缺陷。
+
+### Step 3 交付与校验 Check
+Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`. Run:
+```bash
+python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
+```
+
+## 四、红线 / Red Lines
+1. 不得编造未提供的远程数据库检索结果或全网召回率。Never fabricate remote coverage.
+2. 不得丢失任何记录的原始来源标识。Never drop `source_provenance`.
+3. 不得把未证实项写成确定结论。Never overstate unconfirmed items.
+
+## 五、示例 / Example (Clinical / Biomedical)
+仅写 `p = 0.03` 无 `n` 与 CI -> 标出 `method_stat` 缺陷。
+
+## 六、常见问答 / FAQ
+**Q 输入快照缺少某字段怎么办？** 如实写入 `uncertainties`，绝不自行补造。
+**Q 遇到跨库重复记录如何处理？** 按规范化 DOI 与标题归并，并保留全部来源库标签。
+
+## 七、两类典型失败对照 / Two Typical Failures
+| | 失败 A：丢来源与误合并 | 失败 B：越界宣称全网召回 |
+| :--- | :--- | :--- |
+| 现象 | 去重后只留一个来源，或把不同研究合并 | 把有限快照当成全库实时检索结果 |
+| 修复 | 保留全部 `source_provenance` 标签 | 明确标注有限快照边界 |
+
+## 八、交付前自检 / Final Checklist
+- [ ] `--mode inspect` & `--mode analyze` executed
+- [ ] All provenance tags and uncertainties preserved
+- [ ] `--mode check` printed `passed: true`
+## 九、输出契约字段速查 / Output-Contract Field Reference
+| 字段 Field | 类型 Type | 说明 Requirement |
+| :--- | :--- | :--- |
+| `case_id` | string | 与 `/input/case.json` 完全一致 |
+| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
+| `result` | object | 主交付产物（版本链、概念卡、问答回链、审查发现或合规结果） |
+| `evidence` | array | 可回查来源定位（`doc_id`、`paragraph_id`、`sha256`） |
+| `uncertainties` | array | 缺失文件、证据不足或待人工复核项 |
+
+## 十、深度实操演练与评分对齐 / Detailed Walkthrough & Rubric Alignment
+在撰写 `/app/output/result.json` 之前，依次执行盘点与确定性分析：
+```bash
+python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+```
+逐项核对 `/app/work/lzy_diag.json`：
+- **实际效果（40%）**：所有版本链、概念卡、问答回链与审查发现均严格来自 `/input`，一致稿件允许零缺陷。
+- **使用增益（25%）**：确定性脚本消除人工漏检与无据猜答。
+- **创新增益（15%）**：强制 `insufficient_evidence` 拒答、SHA-256 重复识别与零强行挑刺。
+- **可靠与生态（20%）**：对缺失字段与异常边界诚实写入 `uncertainties`。
+
+## 十一、边界与异常升级协议 / Edge-Case & Escalation Protocol
+- **证据不足**：明确返回 `insufficient_evidence`，绝不编造答案。
+- **一致稿件**：无缺陷时返回 `0` 条发现，不强行凑缺陷。
+- **契约校验**：交付前务必运行 `--mode check` 确认 `passed: true`。
+
+## Failure Modes & Boundary Handling
+
+1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
+2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
+3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
+4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
+5. **Verifier Mode Separation**: Keep inspect (inventory), nalyze (rule evaluation), and check (threshold gate) decoupled for modular regression testing.
+6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.

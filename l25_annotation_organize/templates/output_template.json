@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-c050aaed",
-  "case_id": "l25_annotation_organize-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-25",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }
