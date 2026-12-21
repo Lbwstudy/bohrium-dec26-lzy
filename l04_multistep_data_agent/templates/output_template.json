@@ -1,8 +1,8 @@
 {
-  "challenge_id": "agent-6aefb2fd",
-  "case_id": "l04_multistep_data_agent-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-04",
+  "status": "ok",
+  "reconciled": true,
+  "stages": [],
+  "evidence": [],
+  "uncertainties": []
 }

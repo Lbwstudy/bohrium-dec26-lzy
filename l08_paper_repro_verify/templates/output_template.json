@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-da62e8d4",
-  "case_id": "l08_paper_repro_verify-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-08",
+  "status": "ok",
+  "candidate_runs": [],
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,12 +1,14 @@
-# Expert Decision Tree — 实验异常值检测与物理机制归因 (`challenge-8354c69a`)
+# Decision Tree: Experimental Anomaly Interpretation
 
-## Core Invariants
-- Separate instrument/sensor artifact from genuine physical signal
-- Compare robust IQR/MAD and z-score flags against baseline
-- Never silently delete flagged points
+1. **Locate**: Scan all `.xlsx` sheets and `.csv` files with Modified Z-score (MAD > 3.5).
+2. **Stratify**:
+   - `observed_data_anomaly`: numeric deviation in input.
+   - `plausible_mechanism_hypothesis`: bounded physical/computational hypothesis.
+   - `unconfirmed_needs_wet_check`: requires new benchtop verification.
+3. **Preserve Ambiguities**: Record any unit/method/threshold ambiguity in `uncertainties`.
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Drift trends mistaken for point outliers | Disclose explicitly & apply conservative fallback |
-| Multimodal baseline distributions | Disclose explicitly & apply conservative fallback |
+
+## Common Pitfalls & Remediation
+- **Silent coercion**: Converting missing codes or unknown units without logging breaks auditability. Always quarantine or flag explicitly.
+- **Unreconciled summaries**: Reporting row counts or totals in prose that differ from the structured output. Always compute summaries directly from the final table.
+- **Overclaiming**: Treating prospective plans or unconfirmed hypotheses as observed experimental facts. Keep epistemic tiers strictly separated.

@@ -1,8 +1,9 @@
 {
-  "challenge_id": "challenge-a0e888fa",
-  "case_id": "l01_data_cleaning-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-01",
+  "status": "ok",
+  "qc_summary": {
+    "kept_rows": 10
+  },
+  "evidence": [],
+  "uncertainties": []
 }

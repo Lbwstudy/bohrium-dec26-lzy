@@ -1,13 +1,10 @@
-# SUBMISSION — 多步科研数据分析流水线 (`agent-6aefb2fd`)
+# SUBMISSION.md — lzy-multistep-data-agent (agent-6aefb2fd)
 
 ## 好任务
-本 Skill 面向 **多步科研数据分析流水线**（`agent-6aefb2fd`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+多步骤数据分析常因跳步清洗或前后口径不一致导致报告数字与清洗结果矛盾。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 5 步流水线核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | pipeline | check`）串联导入哈希、清洗、统计、绘图规划与行数对账，输出 `stage_manifest.json`。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在真实 SQLite 数据库上实测通过 `--mode pipeline`，`reconciled` 校验为 `true`。

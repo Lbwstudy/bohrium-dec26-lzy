@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-7c37626c",
-  "case_id": "l07_formula_math_reasoning-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-07",
+  "status": "ok",
+  "equation_checks": [],
+  "evidence": [],
+  "uncertainties": []
 }

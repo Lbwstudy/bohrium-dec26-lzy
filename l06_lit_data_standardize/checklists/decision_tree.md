@@ -1,12 +1,13 @@
-# Expert Decision Tree — 文献实验数据提取与SI单位标准化 (`challenge-f4bca185`)
+# Decision Tree: Literature Data Standardization
 
-## Core Invariants
-- Convert all reported measurements to canonical SI units
-- Bind every extracted value to exact source_id and table/page locator
-- Flag ambiguous units
+1. **Unit Check**: Known unit -> convert to target unit keeping `raw_value`/`raw_unit`. Unknown unit -> `unknown_unit_queue`.
+2. **Deduplication Key**: `(paper_id, condition, metric)`. Never merge if `condition` differs.
+3. **Lineage**: Emit rule ID (`U1`, `D1`, `Q1`) for every row.
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Mixed unit prefixes (mM vs uM, kcal/mol vs kJ/mol) | Disclose explicitly & apply conservative fallback |
-| Missing error-bar definitions (SD vs SEM) | Disclose explicitly & apply conservative fallback |
+
+## Detailed Verification Checklist
+1. Inspect `/input` inventory before running domain logic.
+2. Preserve all raw values, units, and source locators.
+3. Never fabricate missing measurements, approvals, or citations.
+4. Reconcile all counts and totals against the delivered output.
+5. Verify `/app/output/result.json` passes the contract check.

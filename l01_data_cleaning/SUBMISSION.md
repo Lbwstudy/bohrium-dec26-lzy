@@ -1,13 +1,10 @@
-# SUBMISSION — 科研数据清洗与缺失值规范化 (`challenge-a0e888fa`)
+# SUBMISSION.md — lzy-data-cleaning (challenge-a0e888fa)
 
 ## 好任务
-本 Skill 面向 **科研数据清洗与缺失值规范化**（`challenge-a0e888fa`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+科研数据清洗中常见 `-999`/`NA`/`<LOD` 与真值 `0` 混淆、均值强行填补、近似重复漏删以及单位换算不可逆等问题。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | clean | check`）分离哨兵缺失与真值 `0`（零均值插补），按规范化主键识别近似重复，并记录可逆单位换算与行数对账。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含 `-999`、`NA`、真值 `0`、近似重复键及 `mg/L` vs `μg/mL` 的合成脏数据 CSV 上实测通过。

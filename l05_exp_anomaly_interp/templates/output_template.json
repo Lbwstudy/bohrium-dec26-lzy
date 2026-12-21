@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-8354c69a",
-  "case_id": "l05_exp_anomaly_interp-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-05",
+  "status": "ok",
+  "anomalies": [],
+  "evidence": [],
+  "uncertainties": []
 }

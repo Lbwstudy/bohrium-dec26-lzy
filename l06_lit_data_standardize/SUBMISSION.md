@@ -1,13 +1,10 @@
-# SUBMISSION — 文献实验数据提取与SI单位标准化 (`challenge-f4bca185`)
+# SUBMISSION.md — lzy-lit-data-standardize (challenge-f4bca185)
 
 ## 好任务
-本 Skill 面向 **文献实验数据提取与SI单位标准化**（`challenge-f4bca185`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+文献数据标准化需防止跨条件错并、保留原值与换算公式，并隔离未知单位。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | check`）按 `(paper_id, condition, metric)` 去重并隔离未知单位。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含同条件重复、不同温度条件与未知单位的合成文献 CSV 上实测通过。

@@ -1,8 +1,8 @@
 {
-  "challenge_id": "challenge-c0e1e220",
-  "case_id": "l02_stat_analysis-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-02",
+  "status": "ok",
+  "descriptives": {},
+  "comparison": {},
+  "evidence": [],
+  "uncertainties": []
 }

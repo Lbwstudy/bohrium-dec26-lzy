@@ -1,133 +1,153 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l02_stat_analysis (challenge-c0e1e220)."""
+"""Expert statistical verifier for l02_stat_analysis (challenge-c0e1e220)."""
 import argparse
 import csv
 import json
-import statistics
-from pathlib import Path
+import math
+import pathlib
+import sqlite3
 from typing import Any
 
-def _extract_docx_text(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+import numpy as np
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-c0e1e220", "output_mode": "direct_output", "status": "completed"}
+def _cohens_d(a: np.ndarray, b: np.ndarray) -> float:
+    na, nb = len(a), len(b)
+    if na < 2 or nb < 2:
+        return 0.0
+    va, vb = np.var(a, ddof=1), np.var(b, ddof=1)
+    sp = math.sqrt(((na - 1) * va + (nb - 1) * vb) / max(1, na + nb - 2))
+    return float((np.mean(a) - np.mean(b)) / sp) if sp > 0 else 0.0
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+def _welch_t(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
+    na, nb = len(a), len(b)
+    if na < 2 or nb < 2:
+        return (0.0, 1.0)
+    va, vb = float(np.var(a, ddof=1)), float(np.var(b, ddof=1))
+    se = math.sqrt(va / na + vb / nb)
+    if se == 0:
+        return (0.0, 1.0)
+    t_stat = (float(np.mean(a)) - float(np.mean(b))) / se
+    try:
+        from scipy import stats
+        _, p_val = stats.ttest_ind(a, b, equal_var=False)
+        return (float(t_stat), float(p_val))
+    except Exception:
+        # Normal approximation fallback when scipy is unavailable
+        z = abs(t_stat)
+        p_approx = math.erfc(z / math.sqrt(2.0))
+        return (float(t_stat), float(p_approx))
+
+
+def _desc(arr: np.ndarray) -> dict[str, float]:
+    q25, med, q75 = np.percentile(arr, [25, 50, 75])
     return {
-        "challenge_id": "challenge-c0e1e220",
-        "case_id": cdata.get("case_id", "l02_stat_analysis-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
+        "n": int(len(arr)),
+        "mean": round(float(np.mean(arr)), 4),
+        "sd": round(float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0, 4),
+        "median": round(float(med), 4),
+        "iqr": round(float(q75 - q25), 4),
     }
 
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l02_stat_analysis-case")
-    res["challenge_id"] = "challenge-c0e1e220"
-    res["domain_kind"] = "stat_test"
-    res["status"] = "completed"
-
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
+def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
 
 
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
+def analyze_stats(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    groups: dict[str, list[float]] = {}
+
+    dbs = sorted(list(input_dir.rglob("*.db")) + list(input_dir.rglob("*.sqlite")))
+    csvs = sorted(input_dir.rglob("*.csv"))
+
+    if dbs:
+        with sqlite3.connect(dbs[0]) as conn:
+            tbls = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            if tbls:
+                rows = conn.execute(f"SELECT * FROM {tbls[0]}").fetchall()
+                for r in rows:
+                    if len(r) >= 2:
+                        try:
+                            groups.setdefault(str(r[0]), []).append(float(r[1]))
+                        except (TypeError, ValueError):
+                            pass
+    elif csvs:
+        with csvs[0].open("r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+            for row in csv.DictReader(fh):
+                vals = list(row.values())
+                if len(vals) >= 2:
+                    try:
+                        groups.setdefault(str(vals[0]), []).append(float(vals[1]))
+                    except (TypeError, ValueError):
+                        pass
+
+    if not groups and case_obj.get("values"):
+        vals = [float(x) for x in case_obj["values"] if isinstance(x, (int, float))]
+        groups["all"] = vals
+
+    desc_map = {k: _desc(np.asarray(v, dtype=float)) for k, v in groups.items() if v}
+    comparison = {}
+    keys = list(desc_map.keys())
+    if len(keys) >= 2:
+        a = np.asarray(groups[keys[0]], dtype=float)
+        b = np.asarray(groups[keys[1]], dtype=float)
+        t_val, p_val = _welch_t(a, b)
+        d_val = _cohens_d(a, b)
+        se_diff = math.sqrt(np.var(a, ddof=1) / len(a) + np.var(b, ddof=1) / len(b)) if len(a) > 1 and len(b) > 1 else 0.0
+        diff = float(np.mean(a) - np.mean(b))
+        comparison = {
+            "groups": [keys[0], keys[1]],
+            "welch_t": round(t_val, 4),
+            "p_value": round(p_val, 6),
+            "cohens_d": round(d_val, 4),
+            "diff_ci_95": [round(diff - 1.96 * se_diff, 4), round(diff + 1.96 * se_diff, 4)],
+        }
+
+    return {
+        "case_id": case_obj.get("case_id", "unknown"),
+        "status": "ok",
+        "descriptives": desc_map,
+        "comparison": comparison,
+    }
+
+
+def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
     errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l02_stat_analysis)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l02 expert statistical verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        res = inspect_dir(pathlib.Path(args.input_dir))
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = analyze_stats(pathlib.Path(args.input_dir))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
+        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
 
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

@@ -1,12 +1,11 @@
-# Expert Decision Tree — 多约束实验参数优化与可行域搜索 (`challenge-ec02b694`)
+# Decision Tree: Bounded Parameter Optimization
 
-## Core Invariants
-- Check hard physical/safety constraints before ranking candidates
-- Report infeasible vs feasible region boundaries
-- Quantify Pareto trade-offs
+1. **Domain Check**: Every parameter in `v1/v2/v3` must be in `allowed_values` or `[min, max]`.
+2. **Arithmetic Check**: `runs * cost_per_run <= max_budget` and `runs * hours_per_run <= max_hours`.
+3. **Rank**: Feasible plans first, sorted by cost and hours.
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Empty feasible region requiring constraint relaxation report | Disclose explicitly & apply conservative fallback |
-| Flat objective plateaus | Disclose explicitly & apply conservative fallback |
+
+## Common Pitfalls & Remediation
+- **Silent coercion**: Converting missing codes or unknown units without logging breaks auditability. Always quarantine or flag explicitly.
+- **Unreconciled summaries**: Reporting row counts or totals in prose that differ from the structured output. Always compute summaries directly from the final table.
+- **Overclaiming**: Treating prospective plans or unconfirmed hypotheses as observed experimental facts. Keep epistemic tiers strictly separated.

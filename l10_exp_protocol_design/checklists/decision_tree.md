@@ -1,12 +1,11 @@
-# Expert Decision Tree — 实验方案设计与对照体系构建 (`challenge-cf1995b5`)
+# Decision Tree: Protocol Design Audit
 
-## Core Invariants
-- Include positive, negative, and vehicle/sham controls
-- Specify sample size justification, randomization, and blinding
-- Define measurable endpoints
+1. **Controls**: Must include `positive` and `negative`.
+2. **DAG**: Topological sort must visit all steps (`has_cycle == false`).
+3. **Budget**: Sum of step costs `<= max_budget`.
 
-## Failure-Mode & Fallback Table
-| Edge Case | Required Action |
-| :--- | :--- |
-| Resource/equipment constraints limiting replicates | Disclose explicitly & apply conservative fallback |
-| Confounding batch effects | Disclose explicitly & apply conservative fallback |
+
+## Common Pitfalls & Remediation
+- **Silent coercion**: Converting missing codes or unknown units without logging breaks auditability. Always quarantine or flag explicitly.
+- **Unreconciled summaries**: Reporting row counts or totals in prose that differ from the structured output. Always compute summaries directly from the final table.
+- **Overclaiming**: Treating prospective plans or unconfirmed hypotheses as observed experimental facts. Keep epistemic tiers strictly separated.

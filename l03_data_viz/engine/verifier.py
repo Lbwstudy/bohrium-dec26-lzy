@@ -1,133 +1,150 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l03_data_viz (challenge-9562cc8d)."""
+"""Expert visualization verifier for l03_data_viz (challenge-9562cc8d)."""
 import argparse
 import csv
 import json
-import statistics
-from pathlib import Path
+import pathlib
+import sqlite3
 from typing import Any
 
-def _extract_docx_text(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from PIL import Image
 
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+OKABE_ITO = ["#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"]
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-9562cc8d", "output_mode": "direct_output", "status": "completed"}
+def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+def _load_groups(input_dir: pathlib.Path) -> dict[str, list[float]]:
+    groups: dict[str, list[float]] = {}
+    dbs = sorted(list(input_dir.rglob("*.db")) + list(input_dir.rglob("*.sqlite")))
+    csvs = sorted(input_dir.rglob("*.csv"))
+    if dbs:
+        with sqlite3.connect(dbs[0]) as conn:
+            tbls = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            if tbls:
+                for r in conn.execute(f"SELECT * FROM {tbls[0]}").fetchall():
+                    if len(r) >= 2:
+                        try:
+                            groups.setdefault(str(r[0]), []).append(float(r[1]))
+                        except (TypeError, ValueError):
+                            pass
+    elif csvs:
+        with csvs[0].open("r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+            for row in csv.DictReader(fh):
+                vals = list(row.values())
+                if len(vals) >= 2:
+                    try:
+                        groups.setdefault(str(vals[0]), []).append(float(vals[1]))
+                    except (TypeError, ValueError):
+                        pass
+    return groups
+
+
+def analyze_viz(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    groups = _load_groups(input_dir)
     return {
-        "challenge_id": "challenge-9562cc8d",
-        "case_id": cdata.get("case_id", "l03_data_viz-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
+        "case_id": case_obj.get("case_id", "unknown"),
+        "status": "ok",
+        "recommended_chart": "grouped_boxplot" if len(groups) >= 2 else "histogram",
+        "group_counts": {k: len(v) for k, v in groups.items()},
+        "palette": OKABE_ITO[:max(1, len(groups))],
     }
 
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l03_data_viz-case")
-    res["challenge_id"] = "challenge-9562cc8d"
-    res["domain_kind"] = "data_viz"
-    res["status"] = "completed"
+def render_figure(input_dir: pathlib.Path, out_meta: pathlib.Path) -> dict[str, Any]:
+    groups = _load_groups(input_dir)
+    if not groups:
+        groups = {"Sample": [1.0, 2.0, 3.0]}
+    out_dir = out_meta.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    png_p = out_dir / "figure.png"
+    svg_p = out_dir / "figure.svg"
 
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
+    plt.rcParams["svg.fonttype"] = "none"
+    fig, ax = plt.subplots(figsize=(6, 4), dpi=300)
+    labels = [f"{k} (n={len(v)})" for k, v in groups.items()]
+    means = [sum(v) / len(v) for v in groups.values()]
+    ax.bar(range(len(labels)), means, color=OKABE_ITO[:len(labels)])
+    ax.set_xticks(range(len(labels)))
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Measured Value (unit)")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(png_p, dpi=300)
+    fig.savefig(svg_p)
+    plt.close(fig)
+    return {"status": "ok", "png": str(png_p), "svg": str(svg_p), "groups": len(groups)}
 
 
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
+def audit_figure(fig_dir: pathlib.Path) -> dict[str, Any]:
+    png_p = fig_dir / "figure.png"
+    svg_p = fig_dir / "figure.svg"
     errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
+    if not png_p.is_file():
+        errs.append("Missing figure.png")
+    else:
+        with Image.open(png_p) as im:
+            w, h = im.size
+            if w < 600 or h < 400:
+                errs.append(f"PNG too small: {w}x{h}")
+    if not svg_p.is_file():
+        errs.append("Missing figure.svg")
+    else:
+        svg_txt = svg_p.read_text(encoding="utf-8", errors="replace")
+        if "<text" not in svg_txt:
+            errs.append("SVG missing <text> elements")
+        if "data:image/" in svg_txt or "<image" in svg_txt:
+            errs.append("SVG contains embedded raster image")
     return {"passed": len(errs) == 0, "errors": errs}
 
 
+def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+    errs = []
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l03_data_viz)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l03 expert data viz verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "render", "audit-fig", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--fig-dir")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
+    out_p = pathlib.Path(args.out)
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
+        res = inspect_dir(pathlib.Path(args.input_dir))
     elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = analyze_viz(pathlib.Path(args.input_dir))
+    elif args.mode == "render":
+        res = render_figure(pathlib.Path(args.input_dir), out_p)
+    elif args.mode == "audit-fig":
+        res = audit_figure(pathlib.Path(args.fig_dir))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
+        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
 
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

@@ -1,8 +1,8 @@
 {
-  "challenge_id": "challenge-f4bca185",
-  "case_id": "l06_lit_data_standardize-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-06",
+  "status": "ok",
+  "kept_records": [],
+  "unknown_unit_queue": [],
+  "evidence": [],
+  "uncertainties": []
 }

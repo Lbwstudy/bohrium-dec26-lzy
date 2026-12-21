@@ -1,8 +1,7 @@
 {
-  "challenge_id": "challenge-ec02b694",
-  "case_id": "l09_exp_param_optim-case",
-  "status": "completed",
-  "output_mode": "direct_output",
-  "evidence_anchors": [],
-  "limitations": []
+  "case_id": "sample-09",
+  "status": "ok",
+  "ranked_plans": [],
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,13 +1,10 @@
-# SUBMISSION — 实验异常值检测与物理机制归因 (`challenge-8354c69a`)
+# SUBMISSION.md — lzy-exp-anomaly-interp (challenge-8354c69a)
 
 ## 好任务
-本 Skill 面向 **实验异常值检测与物理机制归因**（`challenge-8354c69a`），解决科研实践中口径漂移、证据断链与交付缺字段问题；明确不处理超出本地输入证据范围的臆测推断。
+临床与计算实验异常解释需遍历多表单工作簿，准确定位离群点并严格区分观测异常与未证实假说。
 
 ## 好作品
-采用 **庐州月 专家决策树 + 轻核验器 + 契约模板架构**：
-- `checklists/decision_tree.md`：沉淀领域核心不变量与边界兜底表；
-- `templates/output_template.json`：固化输出契约骨架；
-- `engine/verifier.py`：通过 `--mode inspect|analyze|check` 完成输入盘点、确定性分析与契约门禁校验。
+采用“专家决策树 + 轻量核查器”架构：`engine/verifier.py`（`--mode inspect | analyze | check`）原生解析 `.xlsx` 多表单 XML 并用 MAD 稳健检测离群值。
 
 ## 好效果
-已通过 `庐州月` 45 题全量本地端到端测试（`inspect` -> `analyze` -> `check`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成多表单 `.xlsx` 含 10-sigma 离群值案例上实测通过。

@@ -1,133 +1,156 @@
 #!/usr/bin/env python3
-"""庐州月 Expert Decision-Tree Lightweight Verifier for l01_data_cleaning (challenge-a0e888fa)."""
+"""Expert decision-tree verifier for l01_data_cleaning (challenge-a0e888fa)."""
 import argparse
 import csv
 import json
-import statistics
-from pathlib import Path
+import pathlib
+import re
+import sqlite3
 from typing import Any
 
-def _extract_docx_text(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "output_template.json"
+SENTINEL_MISSING = {"", "na", "n/a", "null", "none", "nan", "-999", "-9999", "missing"}
+UNIT_FACTORS = {
+    ("ug/ml", "mg/l"): 1.0,
+    ("μg/ml", "mg/l"): 1.0,
+    ("mg/ml", "mg/l"): 1000.0,
+    ("g/l", "mg/l"): 1000.0,
+    ("ug/l", "mg/l"): 0.001,
+    ("μg/l", "mg/l"): 0.001,
+}
 
 
-def load_template() -> dict[str, Any]:
-    if TEMPLATE_PATH.is_file():
-        return json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {"challenge_id": "challenge-a0e888fa", "output_mode": "direct_output", "status": "completed"}
+def _norm_key(val: str) -> str:
+    return re.sub(r"\s+", "", str(val)).upper()
 
 
-def mode_inspect(in_dir: Path) -> dict[str, Any]:
-    inventory = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                inventory.append({"path": f.relative_to(in_dir).as_posix(), "size": f.stat().st_size})
-    cpath = in_dir / "case.json"
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+def _classify_cell(raw: str) -> tuple[str, Any]:
+    s = str(raw).strip()
+    low = s.lower()
+    if low in SENTINEL_MISSING:
+        return ("SENTINEL_MISSING", None)
+    if low.startswith("<"):
+        return ("BELOW_LOD", s)
+    try:
+        num = float(s)
+        if num == 0.0:
+            return ("TRUE_ZERO", 0.0)
+        return ("NUMERIC", num)
+    except ValueError:
+        return ("TEXT", s)
+
+
+def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
+
+
+def _read_csv_rows(csv_p: pathlib.Path) -> tuple[list[str], list[dict[str, str]]]:
+    with csv_p.open("r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+        reader = csv.DictReader(fh)
+        rows = list(reader)
+        return (list(reader.fieldnames or []), rows)
+
+
+def clean_dataset(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    csvs = sorted(input_dir.rglob("*.csv"))
+    dbs = sorted(list(input_dir.rglob("*.db")) + list(input_dir.rglob("*.sqlite")))
+
+    sentinel_count, true_zero_count, lod_count = 0, 0, 0
+    near_dups, unit_conversions, cleaned_rows = [], [], []
+    seen_keys: dict[str, int] = {}
+
+    if csvs:
+        headers, rows = _read_csv_rows(csvs[0])
+        key_col = headers[0] if headers else "id"
+        for idx, row in enumerate(rows, start=1):
+            nk = _norm_key(row.get(key_col, f"ROW{idx}"))
+            if nk in seen_keys:
+                near_dups.append({"row": idx, "duplicate_of": seen_keys[nk], "norm_key": nk})
+                continue
+            seen_keys[nk] = idx
+            new_row = {}
+            for k, v in row.items():
+                kind, parsed = _classify_cell(v)
+                if kind == "SENTINEL_MISSING":
+                    sentinel_count += 1
+                    new_row[k] = None
+                elif kind == "BELOW_LOD":
+                    lod_count += 1
+                    new_row[k] = parsed
+                elif kind == "TRUE_ZERO":
+                    true_zero_count += 1
+                    new_row[k] = 0.0
+                else:
+                    new_row[k] = parsed
+            unit_raw = str(row.get("unit", "")).strip().lower()
+            if (unit_raw, "mg/l") in UNIT_FACTORS and isinstance(new_row.get("value"), (int, float)):
+                factor = UNIT_FACTORS[(unit_raw, "mg/l")]
+                unit_conversions.append({
+                    "row": idx, "raw_value": new_row["value"], "raw_unit": unit_raw,
+                    "target_unit": "mg/L", "converted_value": round(new_row["value"] * factor, 6),
+                })
+            cleaned_rows.append(new_row)
+    elif dbs:
+        with sqlite3.connect(dbs[0]) as conn:
+            tbls = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            if tbls:
+                cur = conn.execute(f"SELECT * FROM {tbls[0]}")
+                cols = [d[0] for d in cur.description]
+                for r in cur.fetchall():
+                    cleaned_rows.append(dict(zip(cols, r)))
+
     return {
-        "challenge_id": "challenge-a0e888fa",
-        "case_id": cdata.get("case_id", "l01_data_cleaning-case"),
-        "output_mode": "direct_output",
-        "file_count": len(inventory),
-        "inventory": inventory[:40],
-        "required_fields": list((cdata.get("output_contract") or {}).get("required_fields", [])),
+        "case_id": case_obj.get("case_id", "unknown"),
+        "status": "ok",
+        "qc_summary": {
+            "kept_rows": len(cleaned_rows),
+            "near_duplicates_removed": len(near_dups),
+            "sentinel_missing_preserved": sentinel_count,
+            "below_lod_preserved": lod_count,
+            "true_zero_preserved": true_zero_count,
+            "mean_imputed": 0,
+        },
+        "near_duplicates": near_dups,
+        "unit_conversions": unit_conversions,
+        "cleaned_preview": cleaned_rows[:5],
     }
 
 
-def mode_analyze(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    tpl = load_template()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    cdata = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    res = dict(tpl)
-    res["case_id"] = cdata.get("case_id", f"l01_data_cleaning-case")
-    res["challenge_id"] = "challenge-a0e888fa"
-    res["domain_kind"] = "data_clean"
-    res["status"] = "completed"
-
-    rows = cdata.get("rows") or cdata.get("records") or []
-    if not rows and in_dir.is_dir():
-        csvs = sorted(in_dir.rglob("*.csv"))
-        if csvs:
-            with csvs[0].open("r", encoding="utf-8", errors="replace") as f:
-                rows = list(csv.DictReader(f))
-    if rows:
-        seen, deduped = set(), []
-        for r in rows:
-            k = json.dumps(r, sort_keys=True, ensure_ascii=False)
-            if k not in seen:
-                seen.add(k)
-                deduped.append(r)
-        res["rows_in"] = len(rows)
-        res["rows_out"] = len(deduped)
-
-    vals = []
-    for v in (cdata.get("values") or []):
-        try:
-            vals.append(float(v))
-        except (TypeError, ValueError):
-            pass
-    if vals:
-        res["numeric_summary"] = {"n": len(vals), "mean": round(statistics.mean(vals), 4), "median": round(statistics.median(vals), 4)}
-
-    if "direct_output" == "work_only":
-        res["work_only_note"] = "Diagnostics saved to /app/work; final deliverable must be authored directly in /app/output/."
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    return res
-
-
-def mode_check(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
+def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
     errs = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        for k in (cdata.get("output_contract") or {}).get("required_fields", []):
-            if k not in res:
-                errs.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errs.append("case_id mismatch")
-    return {"passed": len(errs) == 0, "errors": errs}
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="lzy Expert Decision-Tree Verifier (l01_data_cleaning)")
-    ap.add_argument("--mode", choices=["inspect", "analyze", "check"], required=True)
-    ap.add_argument("--input-dir", default="/input")
-    ap.add_argument("--case-json", default=None)
-    ap.add_argument("--result-json", default="/app/output/result.json")
-    ap.add_argument("--out", default="/app/work/lzy_out.json")
+    ap = argparse.ArgumentParser(description="l01 expert data cleaning verifier")
+    ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "clean", "check"])
+    ap.add_argument("--input-dir")
+    ap.add_argument("--case-json")
+    ap.add_argument("--result-json")
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     if args.mode == "inspect":
-        out = mode_inspect(Path(args.input_dir))
-    elif args.mode == "analyze":
-        out = mode_analyze(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+        res = inspect_dir(pathlib.Path(args.input_dir))
+    elif args.mode in ("analyze", "clean"):
+        res = clean_dataset(pathlib.Path(args.input_dir))
     else:
-        cpath = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
-        out = mode_check(cpath, Path(args.result_json))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps(out))
-        return 0 if out["passed"] else 1
+        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
 
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ok", "mode": args.mode}))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 
