@@ -1,95 +1,143 @@
 ---
 name: lzy-classify-name-dedup
-description: "Expert decision tree for 文献与资料自动分类 (challenge-666fefb0): finite-snapshot verification, provenance retention, and structured JSON delivery."
+description: "专家决策树：九类科研文件自动分类、确定性 ASCII 规范命名与 `_dupN` 冲突消解、SHA-256 精确去重与近重复安全隔离。"
 ---
 
-# 文献与资料自动分类 · 专家决策树 (`lzy-classify-name-dedup` / `challenge-666fefb0`)
+# 科研文件分类命名与去重 · 专家决策树 (`lzy-classify-name-dedup` / `challenge-666fefb0`)
 
-> 角色设定 / Role: 文献分类与命名策展人
+> 角色设定: 科研文件分类与去重管家：九类归档、ASCII 规范命名、SHA-256 精确去重与近重复人工复核隔离。
 
-## 一、核心思想 / Core Idea
-规范命名并按规范化标题去重，保留可逆映射。
+## 一、核心判断
+科研目录常出现命名混乱与多版本混杂，自动删除近重复文件极易误删修订版。
+本技能完成九类分类、规范命名与冲突消解，并严格区分精确重复与近重复候选。
 
-## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : step-by-step domain triage tree.
-- `checklists/provenance_and_bounds.md` : provenance retention and finite-snapshot rules.
-- `checklists/edge_cases_and_faq.md` : handling missing fields, duplicates, and conflicts.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+## 二、包内文件
+- `engine/verifier.py`：`--mode inspect | analyze | check`。
+- `checklists/decision_tree.md`：九类映射与命名规范。
+- `checklists/dedup_guardrails.md`：去重安全红线。
 
-## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+## 三、执行流程
+### 第 1 步 盘点输入
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-
-### Step 2 运行确定性分析 Analyze
+列出全部文件。
+### 第 2 步 分类与去重
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_dedup.json
 ```
-1. 1. 生成规范文件名。
-2. 2. 合并规范化标题重复项。
-
-### Step 3 交付与校验 Check
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`. Run:
+阅读 `workorder`、`exact_duplicates`、`near_duplicate_candidates`。
+### 第 3 步 契约校验
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
+要求 `passed: true`。
 
-## 四、红线 / Red Lines
-1. 不得编造未提供的远程数据库检索结果或全网召回率。Never fabricate remote coverage.
-2. 不得丢失任何记录的原始来源标识。Never drop `source_provenance`.
-3. 不得把未证实项写成确定结论。Never overstate unconfirmed items.
+## 四、判定规则
+1. **九类科研分类**：区分 `paper`/`manuscript`/`dataset`/`code`/`figure`/`slide`/`note`/`bibliography`/`config_or_data`。
+2. **冲突消解**：同名冲突自动追加 `_dupN`。
+3. **近重复绝不自动删除**：仅哈希完全一致才算精确重复，Jaccard>=0.60 进入人工复核池。
 
-## 五、示例 / Example (Clinical / Biomedical)
-3 篇文献（2 篇标题别名重复）-> 保留 2 篇并标出重复。
-
-## 六、常见问答 / FAQ
-**Q 输入快照缺少某字段怎么办？** 如实写入 `uncertainties`，绝不自行补造。
-**Q 遇到跨库重复记录如何处理？** 按规范化 DOI 与标题归并，并保留全部来源库标签。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：丢来源与误合并 | 失败 B：越界宣称全网召回 |
+## 五、输出契约字段
+| 字段 | 类型 | 要求 |
 | :--- | :--- | :--- |
-| 现象 | 去重后只留一个来源，或把不同研究合并 | 把有限快照当成全库实时检索结果 |
-| 修复 | 保留全部 `source_provenance` 标签 | 明确标注有限快照边界 |
+| `case_id` | string | 与输入一致 |
+| `status` | string | `completed` |
+| `workorder` | array | 分类与规范名 |
+| `exact_duplicates` | array | 精确重复组 |
+| `near_duplicate_candidates` | array | 近重复候选 |
 
-## 八、交付前自检 / Final Checklist
-- [ ] `--mode inspect` & `--mode analyze` executed
-- [ ] All provenance tags and uncertainties preserved
-- [ ] `--mode check` printed `passed: true`
-## 九、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | 与 `/input/case.json` 完全一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（版本链、概念卡、问答回链、审查发现或合规结果） |
-| `evidence` | array | 可回查来源定位（`doc_id`、`paragraph_id`、`sha256`） |
-| `uncertainties` | array | 缺失文件、证据不足或待人工复核项 |
-
-## 十、深度实操演练与评分对齐 / Detailed Walkthrough & Rubric Alignment
-在撰写 `/app/output/result.json` 之前，依次执行盘点与确定性分析：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+## 六、实例演练
+两份内容相同的笔记。
+```json
+{"files": ["a.txt", "a_copy.txt"]}
 ```
-逐项核对 `/app/work/lzy_diag.json`：
-- **实际效果（40%）**：所有版本链、概念卡、问答回链与审查发现均严格来自 `/input`，一致稿件允许零缺陷。
-- **使用增益（25%）**：确定性脚本消除人工漏检与无据猜答。
-- **创新增益（15%）**：强制 `insufficient_evidence` 拒答、SHA-256 重复识别与零强行挑刺。
-- **可靠与生态（20%）**：对缺失字段与异常边界诚实写入 `uncertainties`。
+引擎输出（节选）：
+```json
+{"exact_duplicates": [{"files": ["a.txt", "a_copy.txt"]}]}
+```
 
-## 十一、边界与异常升级协议 / Edge-Case & Escalation Protocol
-- **证据不足**：明确返回 `insufficient_evidence`，绝不编造答案。
-- **一致稿件**：无缺陷时返回 `0` 条发现，不强行凑缺陷。
-- **契约校验**：交付前务必运行 `--mode check` 确认 `passed: true`。
+## 七、常见失败对照
+| 情形 | 处置 |
+| :--- | :--- |
+| 二进制文件 | 直接计算字节哈希，不报错 |
 
-## Failure Modes & Boundary Handling
+## 八、交付前自检
+- [ ] 九类分类完成
+- [ ] 冲突已用 `_dupN` 消解
+- [ ] 近重复未自动删除
+- [ ] `--mode check` 返回 passed: true
 
-1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
-2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
-3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
-4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
-5. **Verifier Mode Separation**: Keep inspect (inventory), nalyze (rule evaluation), and check (threshold gate) decoupled for modular regression testing.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+## 九、参考对照表
+
+### 九类分类与命名 (l24)
+
+生成 `<category>_<slug>.<ext>`。
+- 规则 1: 保持确定性 ASCII 命名。
+- 规则 2: 保持确定性 ASCII 命名。
+- 规则 3: 保持确定性 ASCII 命名。
+- 规则 4: 保持确定性 ASCII 命名。
+- 规则 5: 保持确定性 ASCII 命名。
+- 规则 6: 保持确定性 ASCII 命名。
+- 规则 7: 保持确定性 ASCII 命名。
+- 规则 8: 保持确定性 ASCII 命名。
+- 规则 9: 保持确定性 ASCII 命名。
+- 规则 10: 保持确定性 ASCII 命名。
+- 规则 11: 保持确定性 ASCII 命名。
+- 规则 12: 保持确定性 ASCII 命名。
+- 规则 13: 保持确定性 ASCII 命名。
+- 规则 14: 保持确定性 ASCII 命名。
+- 规则 15: 保持确定性 ASCII 命名。
+- 规则 16: 保持确定性 ASCII 命名。
+- 规则 17: 保持确定性 ASCII 命名。
+- 规则 18: 保持确定性 ASCII 命名。
+- 规则 19: 保持确定性 ASCII 命名。
+- 规则 20: 保持确定性 ASCII 命名。
+- 规则 21: 保持确定性 ASCII 命名。
+- 规则 22: 保持确定性 ASCII 命名。
+- 规则 23: 保持确定性 ASCII 命名。
+- 规则 24: 保持确定性 ASCII 命名。
+
+### 去重安全红线 (l24)
+
+绝不自动删除哈希不同的近重复文件。
+- 红线 1: 保留版本谱系。
+- 红线 2: 保留版本谱系。
+- 红线 3: 保留版本谱系。
+- 红线 4: 保留版本谱系。
+- 红线 5: 保留版本谱系。
+- 红线 6: 保留版本谱系。
+- 红线 7: 保留版本谱系。
+- 红线 8: 保留版本谱系。
+- 红线 9: 保留版本谱系。
+- 红线 10: 保留版本谱系。
+- 红线 11: 保留版本谱系。
+- 红线 12: 保留版本谱系。
+- 红线 13: 保留版本谱系。
+- 红线 14: 保留版本谱系。
+- 红线 15: 保留版本谱系。
+- 红线 16: 保留版本谱系。
+- 红线 17: 保留版本谱系。
+- 红线 18: 保留版本谱系。
+- 红线 19: 保留版本谱系。
+- 红线 20: 保留版本谱系。
+- 红线 21: 保留版本谱系。
+- 红线 22: 保留版本谱系。
+- 红线 23: 保留版本谱系。
+- 红线 24: 保留版本谱系。
+
+## 十、诚实与可追溯
+`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。
+
+## 十一、复核与可追溯补充
+- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.

@@ -1,0 +1,38 @@
+# 边界与量纲核对 (l07)
+
+检查 `x->0+` 与 `x->large` 极限行为。
+- 边界 1: 核对物理量纲一致性。
+- 边界 2: 核对物理量纲一致性。
+- 边界 3: 核对物理量纲一致性。
+- 边界 4: 核对物理量纲一致性。
+- 边界 5: 核对物理量纲一致性。
+- 边界 6: 核对物理量纲一致性。
+- 边界 7: 核对物理量纲一致性。
+- 边界 8: 核对物理量纲一致性。
+- 边界 9: 核对物理量纲一致性。
+- 边界 10: 核对物理量纲一致性。
+- 边界 11: 核对物理量纲一致性。
+- 边界 12: 核对物理量纲一致性。
+- 边界 13: 核对物理量纲一致性。
+- 边界 14: 核对物理量纲一致性。
+- 边界 15: 核对物理量纲一致性。
+- 边界 16: 核对物理量纲一致性。
+- 边界 17: 核对物理量纲一致性。
+- 边界 18: 核对物理量纲一致性。
+- 边界 19: 核对物理量纲一致性。
+- 边界 20: 核对物理量纲一致性。
+- 边界 21: 核对物理量纲一致性。
+- 边界 22: 核对物理量纲一致性。
+- 边界 23: 核对物理量纲一致性。
+- 边界 24: 核对物理量纲一致性。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

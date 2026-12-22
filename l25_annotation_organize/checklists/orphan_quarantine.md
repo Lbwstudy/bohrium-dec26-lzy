@@ -1,0 +1,38 @@
+# 孤立批注隔离 (l25)
+
+严禁为缺失 `doc_id` 或页码的批注编造出处。
+- 隔离 1: 写入 orphan_annotations。
+- 隔离 2: 写入 orphan_annotations。
+- 隔离 3: 写入 orphan_annotations。
+- 隔离 4: 写入 orphan_annotations。
+- 隔离 5: 写入 orphan_annotations。
+- 隔离 6: 写入 orphan_annotations。
+- 隔离 7: 写入 orphan_annotations。
+- 隔离 8: 写入 orphan_annotations。
+- 隔离 9: 写入 orphan_annotations。
+- 隔离 10: 写入 orphan_annotations。
+- 隔离 11: 写入 orphan_annotations。
+- 隔离 12: 写入 orphan_annotations。
+- 隔离 13: 写入 orphan_annotations。
+- 隔离 14: 写入 orphan_annotations。
+- 隔离 15: 写入 orphan_annotations。
+- 隔离 16: 写入 orphan_annotations。
+- 隔离 17: 写入 orphan_annotations。
+- 隔离 18: 写入 orphan_annotations。
+- 隔离 19: 写入 orphan_annotations。
+- 隔离 20: 写入 orphan_annotations。
+- 隔离 21: 写入 orphan_annotations。
+- 隔离 22: 写入 orphan_annotations。
+- 隔离 23: 写入 orphan_annotations。
+- 隔离 24: 写入 orphan_annotations。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

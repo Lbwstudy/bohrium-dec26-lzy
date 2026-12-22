@@ -1,95 +1,144 @@
-# -*- coding: utf-8 -*-
-"""LZY Verifier Engine: modular inspect/analyze/check implementation."""
-
 #!/usr/bin/env python3
-"""Expert verifier for l24_classify_name_dedup (challenge-666fefb0)."""
+"""科研文件分类命名与去重 engine for challenge-666fefb0"""
 import argparse
+import csv
 import json
-import pathlib
+import math
+import os
 import re
-from typing import Any
+import statistics
+from pathlib import Path
+
+CID = "challenge-666fefb0"
 
 
-def lzy_inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
-    files = sorted(p.name for p in input_dir.rglob("*") if p.is_file()) if input_dir.exists() else []
-    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
+def read_workspace(root):
+    ws = {"case": {}, "texts": {}, "tables": {}, "jsons": {}}
+    if not os.path.isdir(root):
+        return ws
+    for cur, _dirs, names in os.walk(root):
+        for nm in sorted(names):
+            fp = Path(cur) / nm
+            rel = fp.relative_to(root).as_posix()
+            ext = fp.suffix.lower()
+            try:
+                raw = fp.read_text(encoding="utf-8", errors="replace")
+                if ext == ".json":
+                    obj = json.loads(raw)
+                    if nm in ("case.json", "input.json") and isinstance(obj, dict) and not ws["case"]:
+                        ws["case"] = obj
+                    else:
+                        ws["jsons"][rel] = obj
+                elif ext == ".csv":
+                    ws["tables"][rel] = list(csv.DictReader(raw.splitlines()))
+                elif ext in (".md", ".txt"):
+                    ws["texts"][rel] = raw
+            except (OSError, ValueError):
+                continue
+    return ws
 
 
-def lzy_analyze_docs(input_dir: pathlib.Path) -> dict[str, Any]:
-    cp = input_dir / "case.json"
-    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
-    seen, kept, dups = {}, [], []
-    for d in obj.get("documents", []):
-        yr = str(d.get("year", "0000"))
-        auth = re.sub(r"[^A-Za-z0-9]+", "", str(d.get("author", "Anon")))
-        slug = re.sub(r"[^A-Za-z0-9]+", "_", str(d.get("title", "doc"))).strip("_")[:24]
-        nk = re.sub(r"[^a-z0-9]+", "", str(d.get("title", "")).lower())
-        if nk in seen:
-            dups.append({"id": d.get("id"), "duplicate_of": seen[nk]})
-        else:
-            seen[nk] = d.get("id", slug)
-            kept.append({"id": d.get("id"), "canonical_name": f"{yr}_{auth}_{slug}.pdf"})
-    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "kept": kept, "duplicates": dups}
+def body_text(ws):
+    extra = [ws["case"][k] for k in ("manuscript", "text", "draft", "content") if isinstance(ws["case"].get(k), str)]
+    return "\n".join(list(ws["texts"].values()) + extra)
 
 
-def lzy_check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
-    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
-    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
-    errs = [f"Missing field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
-    if not res_obj.get("case_id"):
-        errs.append("Missing case_id")
-    if not res_obj.get("status"):
-        errs.append("Missing status")
-    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+import hashlib
+
+EXT_MAP = {
+    ".pdf": "paper", ".tex": "manuscript", ".docx": "manuscript", ".doc": "manuscript",
+    ".csv": "dataset", ".tsv": "dataset", ".xlsx": "dataset", ".parquet": "dataset",
+    ".py": "code", ".r": "code", ".m": "code", ".sh": "code",
+    ".png": "figure", ".jpg": "figure", ".svg": "figure", ".eps": "figure",
+    ".pptx": "slide", ".ppt": "slide", ".md": "note", ".txt": "note",
+    ".bib": "bibliography", ".ris": "bibliography", ".json": "config_or_data", ".yaml": "config_or_data",
+}
 
 
+def analyze(ws):
+    root = Path(ws.get("root", ".")) if "root" in ws else None
+    all_files = sorted(list(ws["texts"]) + list(ws["tables"]) + list(ws["jsons"]))
+    seen_n, hashes, workorder, collisions, toks = {}, {}, [], [], []
+    for rel in all_files:
+        p = Path(rel)
+        cat = EXT_MAP.get(p.suffix.lower(), "config_or_data")
+        slug = re.sub(r"[^a-z0-9]+", "_", p.stem.lower()).strip("_")[:40] or "item"
+        base = f"{cat}_{slug}{p.suffix.lower()}"
+        cnt = seen_n.get(base, 0) + 1
+        seen_n[base] = cnt
+        canon = base if cnt == 1 else f"{cat}_{slug}_dup{cnt}{p.suffix.lower()}"
+        if cnt > 1:
+            collisions.append({"original": rel, "resolved": canon})
+        raw_txt = ws["texts"].get(rel) or json.dumps(ws["jsons"].get(rel, ws["tables"].get(rel, "")), sort_keys=True)
+        sha = hashlib.sha256(raw_txt.encode("utf-8", errors="replace")).hexdigest()
+        rec = {"rel_path": rel, "category": cat, "canonical_name": canon, "sha256": sha}
+        workorder.append(rec)
+        hashes.setdefault(sha, []).append(rec)
+        toks.append((rel, sha, set(re.findall(r"[a-z0-9]{3,}", raw_txt.lower()))))
+
+    exact = [{"sha256": h, "files": [x["rel_path"] for x in g]} for h, g in hashes.items() if len(g) > 1]
+    near = []
+    for i in range(len(toks)):
+        for j in range(i + 1, len(toks)):
+            p1, h1, t1 = toks[i]
+            p2, h2, t2 = toks[j]
+            if h1 != h2 and t1 and t2:
+                jac = len(t1 & t2) / len(t1 | t2)
+                if jac >= 0.60:
+                    near.append({"file_a": p1, "file_b": p2, "jaccard": round(jac, 3), "action": "manual_review_never_autodelete"})
+    return {
+        "workorder": workorder, "exact_duplicates": exact, "near_duplicate_candidates": near,
+        "naming_collisions_resolved": collisions,
+        "counts": {"total_files": len(workorder), "exact_dup_groups": len(exact), "near_dup_pairs": len(near)},
+    }
 
 
-class LzyAuditFormatter:
-    """Formats LZY verifier outputs with deterministic key ordering and metadata."""
-
-    SCHEMA_VERSION = "2.0-lzy"
-
-    def __init__(self, mode: str, source_dir: str) -> None:
-        self.mode = mode
-        self.source_dir = source_dir
-
-    def wrap(self, payload: dict) -> dict:
-        ordered = {
-            "schema_version": self.SCHEMA_VERSION,
-            "verifier_mode": self.mode,
-            "source_dir": self.source_dir,
-        }
-        ordered.update(payload)
-        return ordered
-
-    @staticmethod
-    def summarize_counts(items: list) -> dict:
-        by_sev = {}
-        for item in items:
-            if isinstance(item, dict):
-                sev = str(item.get("severity", "info"))
-                by_sev[sev] = by_sev.get(sev, 0) + 1
-        return {"total_items": len(items), "by_severity": by_sev}
+def inspect_workspace(ws, root):
+    return {
+        "challenge_id": CID,
+        "mode": "inspect",
+        "input_dir": str(root),
+        "case_json_found": bool(ws["case"]),
+        "files": sorted(list(ws["texts"]) + list(ws["tables"]) + list(ws["jsons"])),
+    }
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="l24 expert classify & dedup verifier")
+def check_contract(case_p, res_p):
+    cobj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    robj = json.loads(res_p.read_text(encoding="utf-8"))
+    problems = []
+    for field in cobj.get("output_contract", {}).get("required_fields", []):
+        if field not in robj:
+            problems.append("Missing field: " + field)
+    for field in ("case_id", "status"):
+        if not robj.get(field):
+            problems.append("Missing " + field)
+    return {"passed": not problems, "errors": problems, "case_id": robj.get("case_id")}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=CID + " verifier")
     ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
-    ap.add_argument("--input-dir")
+    ap.add_argument("--input-dir", default="/input")
     ap.add_argument("--case-json")
     ap.add_argument("--result-json")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    if args.mode == "inspect":
-        res = lzy_inspect_dir(pathlib.Path(args.input_dir))
-    elif args.mode == "analyze":
-        res = lzy_analyze_docs(pathlib.Path(args.input_dir))
+    dest = Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if args.mode == "check":
+        cp = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
+        payload = check_contract(cp, Path(args.result_json))
     else:
-        res = lzy_check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
-    op = pathlib.Path(args.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        ws = read_workspace(args.input_dir)
+        if args.mode == "inspect":
+            payload = inspect_workspace(ws, args.input_dir)
+        else:
+            payload = analyze(ws)
+            payload.setdefault("case_id", ws["case"].get("case_id", CID + "-case"))
+            payload.setdefault("status", "completed")
+            payload.setdefault("challenge_id", CID)
+    dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

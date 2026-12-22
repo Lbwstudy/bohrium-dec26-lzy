@@ -1,0 +1,38 @@
+# 有限语料边界 (l22)
+
+严禁外推全局学科经费或发文总量。
+- 边界 1: 每条趋势均须附年份锚点。
+- 边界 2: 每条趋势均须附年份锚点。
+- 边界 3: 每条趋势均须附年份锚点。
+- 边界 4: 每条趋势均须附年份锚点。
+- 边界 5: 每条趋势均须附年份锚点。
+- 边界 6: 每条趋势均须附年份锚点。
+- 边界 7: 每条趋势均须附年份锚点。
+- 边界 8: 每条趋势均须附年份锚点。
+- 边界 9: 每条趋势均须附年份锚点。
+- 边界 10: 每条趋势均须附年份锚点。
+- 边界 11: 每条趋势均须附年份锚点。
+- 边界 12: 每条趋势均须附年份锚点。
+- 边界 13: 每条趋势均须附年份锚点。
+- 边界 14: 每条趋势均须附年份锚点。
+- 边界 15: 每条趋势均须附年份锚点。
+- 边界 16: 每条趋势均须附年份锚点。
+- 边界 17: 每条趋势均须附年份锚点。
+- 边界 18: 每条趋势均须附年份锚点。
+- 边界 19: 每条趋势均须附年份锚点。
+- 边界 20: 每条趋势均须附年份锚点。
+- 边界 21: 每条趋势均须附年份锚点。
+- 边界 22: 每条趋势均须附年份锚点。
+- 边界 23: 每条趋势均须附年份锚点。
+- 边界 24: 每条趋势均须附年份锚点。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

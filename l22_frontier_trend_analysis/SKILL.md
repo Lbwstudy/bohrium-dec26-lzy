@@ -1,93 +1,144 @@
 ---
 name: lzy-frontier-trend-analysis
-description: "Expert decision tree for 研究前沿与趋势分析 (challenge-073af7d3): finite-snapshot verification, provenance retention, and structured JSON delivery."
+description: "专家决策树：年度发文量分布、早晚期平衡检验、平滑关键词突现率、CAGR 与拐点年份计算，严禁脱离本地语料外推。"
 ---
 
 # 研究前沿与趋势分析 · 专家决策树 (`lzy-frontier-trend-analysis` / `challenge-073af7d3`)
 
-> 角色设定 / Role: 学科前沿趋势分析师
+> 角色设定: 研究前沿与趋势分析员：基于本地语料计算年度发文量、平滑突现率、CAGR 与拐点年份。
 
-## 一、核心思想 / Core Idea
-统计年度分布与方法×领域空白格，严守有限快照边界。
+## 一、核心判断
+趋势分析常见错误是把小样本局部语料外推为全学科趋势，或只看绝对频次忽略突现加速度。
+本技能严格基于 `/input` 计算年度发文量、平滑突现率 `(late+0.5)/(early+0.5)`、CAGR 与拐点年份。
 
-## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : step-by-step domain triage tree.
-- `checklists/provenance_and_bounds.md` : provenance retention and finite-snapshot rules.
-- `checklists/edge_cases_and_faq.md` : handling missing fields, duplicates, and conflicts.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+## 二、包内文件
+- `engine/verifier.py`：`--mode inspect | analyze | check`。
+- `checklists/decision_tree.md`：突现率与 CAGR 阈值。
+- `checklists/corpus_bounds.md`：有限语料边界规范。
 
-## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+## 三、执行流程
+### 第 1 步 盘点输入
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-
-### Step 2 运行确定性分析 Analyze
+确认 `records` 与时间跨度。
+### 第 2 步 趋势计算
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_trends.json
 ```
-1. 1. 统计各年份文献数。
-2. 2. 识别 `method × domain` 空白研究格。
-
-### Step 3 交付与校验 Check
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`. Run:
+阅读 `annual_volume`、`topic_trends`、`cagr`、`inflection_year`。
+### 第 3 步 契约校验
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
+要求 `passed: true`。
 
-## 四、红线 / Red Lines
-1. 不得编造未提供的远程数据库检索结果或全网召回率。Never fabricate remote coverage.
-2. 不得丢失任何记录的原始来源标识。Never drop `source_provenance`.
-3. 不得把未证实项写成确定结论。Never overstate unconfirmed items.
+## 四、判定规则
+1. **先做年度分布与平衡检验**：统计各年篇数与早晚期总量。
+2. **平滑突现率分三档**：`>=1.5` 为 `emerging`，`<=0.67` 为 `declining_or_saturated`，其余 `steady`。
+3. **严禁全学科外推**：所有趋势结论必须回链到本地语料年份与篇数。
 
-## 五、示例 / Example (Clinical / Biomedical)
-2021-2025 年 5 篇文献 -> 输出年度计数与空白格列表。
-
-## 六、常见问答 / FAQ
-**Q 输入快照缺少某字段怎么办？** 如实写入 `uncertainties`，绝不自行补造。
-**Q 遇到跨库重复记录如何处理？** 按规范化 DOI 与标题归并，并保留全部来源库标签。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：丢来源与误合并 | 失败 B：越界宣称全网召回 |
+## 五、输出契约字段
+| 字段 | 类型 | 要求 |
 | :--- | :--- | :--- |
-| 现象 | 去重后只留一个来源，或把不同研究合并 | 把有限快照当成全库实时检索结果 |
-| 修复 | 保留全部 `source_provenance` 标签 | 明确标注有限快照边界 |
+| `case_id` | string | 与输入一致 |
+| `status` | string | `completed` |
+| `annual_volume` | object | 年份→篇数 |
+| `topic_trends` | array | 关键词、突现率、类别 |
+| `cagr` | number|null | 复合年均增长率 |
+| `inflection_year` | integer|null | 拐点年份 |
 
-## 八、交付前自检 / Final Checklist
-- [ ] `--mode inspect` & `--mode analyze` executed
-- [ ] All provenance tags and uncertainties preserved
-- [ ] `--mode check` printed `passed: true`
-## 九、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | 与 `/input/case.json` 完全一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（去重列表、筛选结果、比较矩阵或趋势统计） |
-| `evidence` | array | 可回查来源定位（`source_document_id`、`paragraph_id`、`doi` 或规则号） |
-| `uncertainties` | array | 缺失字段、不可比维度或有限快照边界说明 |
-
-## 十、交付前边界复核 / Pre-Delivery Boundary Check
-1. 确认未编造任何远程检索结果、全网召回率或人工复核记录。
-2. 确认 `/app/work/lzy_diag.json` 与 `/app/output/result.json` 的计数与来源标签完全一致。
-3. 确认 `--mode check` 输出 `passed: true`。
-## 十一、深度实操演练与评分对齐 / Detailed Walkthrough & Rubric Alignment
-在撰写 `/app/output/result.json` 之前，依次执行盘点与确定性分析：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+## 六、实例演练
+2021–2024 年 4 篇文献。
+```json
+{"records": [{"year": 2021, "keywords": ["lstm"]}, {"year": 2024, "keywords": ["llm"]}]}
 ```
-逐项核对 `/app/work/lzy_diag.json`：
-- **实际效果（40%）**：所有去重记录、初筛决定、召回率、专利族、六维可比性、PRISMA 计数、证据缺口、创新性分面与趋势统计均严格来自 `/input`，零编造。
-- **使用增益（25%）**：确定性脚本消除手工漏算、来源丢失与跨文档强行合并。
-- **创新增益（15%）**：强制保留 `source_provenance`、`not_reported` 区分、六维可比性门禁与空缺矩阵格识别。
-- **可靠与生态（20%）**：对缺失字段、未知状态与有限快照边界诚实写入 `uncertainties`。
-## 十二、边界与异常升级协议 / Edge-Case & Escalation Protocol
-- **输入为空或部分缺失**：输出 `"status": "partial"` 并在 `uncertainties` 中列出缺失文件名。
-- **跨库字段冲突**：同时保留双方的 `source_provenance` 标签并标明冲突，绝不静默覆盖。
-- **方法学细节未报告**：统一标为 `"not_reported"` 或 `"unknown"`，绝不推定为低风险或有效状态。
-- **多文档指标不可比**：未通过六维可比性检验的数据绝不强行合并或求均值。
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
-- Preserve all source identifiers and uncertainties verbatim in `/app/output/result.json`.
+引擎输出（节选）：
+```json
+{"topic_trends": [{"keyword": "llm", "trend_class": "emerging"}]}
+```
+
+## 七、常见失败对照
+| 情形 | 处置 |
+| :--- | :--- |
+| 缺少 year 字段 | 返回空 `annual_volume` 与 `cagr: null` |
+
+## 八、交付前自检
+- [ ] 年度分布已统计
+- [ ] 突现率已计算
+- [ ] 严守有限语料边界
+- [ ] `--mode check` 返回 passed: true
+
+## 九、参考对照表
+
+### 突现率与 CAGR 规范 (l22)
+
+`burst = (late + 0.5) / (early + 0.5)`。
+- 核对 1: 严格按本地年份计数。
+- 核对 2: 严格按本地年份计数。
+- 核对 3: 严格按本地年份计数。
+- 核对 4: 严格按本地年份计数。
+- 核对 5: 严格按本地年份计数。
+- 核对 6: 严格按本地年份计数。
+- 核对 7: 严格按本地年份计数。
+- 核对 8: 严格按本地年份计数。
+- 核对 9: 严格按本地年份计数。
+- 核对 10: 严格按本地年份计数。
+- 核对 11: 严格按本地年份计数。
+- 核对 12: 严格按本地年份计数。
+- 核对 13: 严格按本地年份计数。
+- 核对 14: 严格按本地年份计数。
+- 核对 15: 严格按本地年份计数。
+- 核对 16: 严格按本地年份计数。
+- 核对 17: 严格按本地年份计数。
+- 核对 18: 严格按本地年份计数。
+- 核对 19: 严格按本地年份计数。
+- 核对 20: 严格按本地年份计数。
+- 核对 21: 严格按本地年份计数。
+- 核对 22: 严格按本地年份计数。
+- 核对 23: 严格按本地年份计数。
+- 核对 24: 严格按本地年份计数。
+
+### 有限语料边界 (l22)
+
+严禁外推全局学科经费或发文总量。
+- 边界 1: 每条趋势均须附年份锚点。
+- 边界 2: 每条趋势均须附年份锚点。
+- 边界 3: 每条趋势均须附年份锚点。
+- 边界 4: 每条趋势均须附年份锚点。
+- 边界 5: 每条趋势均须附年份锚点。
+- 边界 6: 每条趋势均须附年份锚点。
+- 边界 7: 每条趋势均须附年份锚点。
+- 边界 8: 每条趋势均须附年份锚点。
+- 边界 9: 每条趋势均须附年份锚点。
+- 边界 10: 每条趋势均须附年份锚点。
+- 边界 11: 每条趋势均须附年份锚点。
+- 边界 12: 每条趋势均须附年份锚点。
+- 边界 13: 每条趋势均须附年份锚点。
+- 边界 14: 每条趋势均须附年份锚点。
+- 边界 15: 每条趋势均须附年份锚点。
+- 边界 16: 每条趋势均须附年份锚点。
+- 边界 17: 每条趋势均须附年份锚点。
+- 边界 18: 每条趋势均须附年份锚点。
+- 边界 19: 每条趋势均须附年份锚点。
+- 边界 20: 每条趋势均须附年份锚点。
+- 边界 21: 每条趋势均须附年份锚点。
+- 边界 22: 每条趋势均须附年份锚点。
+- 边界 23: 每条趋势均须附年份锚点。
+- 边界 24: 每条趋势均须附年份锚点。
+
+## 十、诚实与可追溯
+`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。
+
+## 十一、复核与可追溯补充
+- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.

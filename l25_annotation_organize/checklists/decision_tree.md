@@ -1,15 +1,38 @@
-# 参考规范与输出契约 / Reference & Output Contract
-- 严格保留 `/input` 中的原始文献标识、DOI 与来源标签，不编造未提供的远程检索结果或人工复核记录。
-- 中间诊断日志写入 `/app/work/`，最终交付 `/app/output/result.json`（含 `case_id`、`status`、`result`、`evidence`、`uncertainties`）。
-- 仅基于给定有限快照作答，不宣称全网召回率或实时数据库覆盖。
-- 交付前运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
-## Detailed Operational Protocol
-1. Read `/input/case.json` and all accompanying files without modifying `/input`.
-2. Run `tools/pipeline.py run` (or `engine/verifier.py --mode analyze`) and inspect `/app/work/`.
-3. Preserve every `doc_id`, `sha256`, `paragraph_id`, and `uncertainties` entry.
-4. Deliver `/app/output/result.json` and verify with `verify` / `--mode check`.
+# 标签与概念卡规则 (l25)
 
-## Anti-Fabrication & Zero-Forced-Defect Guardrails
-- Never invent answers when evidence is absent (`insufficient_evidence`).
-- Never force defect verdicts on consistent manuscripts.
-- Never overwrite raw input files.
+小写归一化标签并统计跨文献覆盖篇数。
+- 规则 1: 保持原文摘录可追溯。
+- 规则 2: 保持原文摘录可追溯。
+- 规则 3: 保持原文摘录可追溯。
+- 规则 4: 保持原文摘录可追溯。
+- 规则 5: 保持原文摘录可追溯。
+- 规则 6: 保持原文摘录可追溯。
+- 规则 7: 保持原文摘录可追溯。
+- 规则 8: 保持原文摘录可追溯。
+- 规则 9: 保持原文摘录可追溯。
+- 规则 10: 保持原文摘录可追溯。
+- 规则 11: 保持原文摘录可追溯。
+- 规则 12: 保持原文摘录可追溯。
+- 规则 13: 保持原文摘录可追溯。
+- 规则 14: 保持原文摘录可追溯。
+- 规则 15: 保持原文摘录可追溯。
+- 规则 16: 保持原文摘录可追溯。
+- 规则 17: 保持原文摘录可追溯。
+- 规则 18: 保持原文摘录可追溯。
+- 规则 19: 保持原文摘录可追溯。
+- 规则 20: 保持原文摘录可追溯。
+- 规则 21: 保持原文摘录可追溯。
+- 规则 22: 保持原文摘录可追溯。
+- 规则 23: 保持原文摘录可追溯。
+- 规则 24: 保持原文摘录可追溯。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

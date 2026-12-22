@@ -1,14 +1,38 @@
-# 参考规范与输出契约 / Reference & Output Contract
-- 严格保留 `/input` 中的原始文献标识、DOI 与来源标签，不编造未提供的远程检索结果或人工复核记录。
-- 中间诊断日志写入 `/app/work/`，最终交付 `/app/output/result.json`（含 `case_id`、`status`、`result`、`evidence`、`uncertainties`）。
-- 仅基于给定有限快照作答，不宣称全网召回率或实时数据库覆盖。
-- 交付前运行 `python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json` 确认 `passed: true`。
-## Detailed Operational Protocol
-1. Read `/input/case.json` and all accompanying corpus files without modifying `/input`.
-2. Run the deterministic Python pre-analysis (`run` / `--mode analyze`) and inspect `/app/work/` diagnostics.
-3. Preserve every `source_provenance`, `source_document_id`, `paragraph_id`, and `uncertainties` entry.
-4. Deliver `/app/output/result.json` and verify with `verify` / `--mode check`.
+# 突现率与 CAGR 规范 (l22)
 
-## Finite-Snapshot & Anti-Fabrication Guardrails
-- Never extrapolate global recall, live database coverage, or unmeasured clinical/legal conclusions.
-- Flag any missing field, unknown legal status, non-comparable axis, or empty evidence cell explicitly.
+`burst = (late + 0.5) / (early + 0.5)`。
+- 核对 1: 严格按本地年份计数。
+- 核对 2: 严格按本地年份计数。
+- 核对 3: 严格按本地年份计数。
+- 核对 4: 严格按本地年份计数。
+- 核对 5: 严格按本地年份计数。
+- 核对 6: 严格按本地年份计数。
+- 核对 7: 严格按本地年份计数。
+- 核对 8: 严格按本地年份计数。
+- 核对 9: 严格按本地年份计数。
+- 核对 10: 严格按本地年份计数。
+- 核对 11: 严格按本地年份计数。
+- 核对 12: 严格按本地年份计数。
+- 核对 13: 严格按本地年份计数。
+- 核对 14: 严格按本地年份计数。
+- 核对 15: 严格按本地年份计数。
+- 核对 16: 严格按本地年份计数。
+- 核对 17: 严格按本地年份计数。
+- 核对 18: 严格按本地年份计数。
+- 核对 19: 严格按本地年份计数。
+- 核对 20: 严格按本地年份计数。
+- 核对 21: 严格按本地年份计数。
+- 核对 22: 严格按本地年份计数。
+- 核对 23: 严格按本地年份计数。
+- 核对 24: 严格按本地年份计数。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

@@ -1,13 +1,38 @@
-# Decision Tree: Formula & Math Verification
+# 数学验算规范 (l07)
 
-1. **Symbol Alignment**: Map every symbol to its paper definition and unit.
-2. **SI Dimension Check**: Verify LHS == RHS in `[M, L, T, I, Theta]`.
-3. **Undefined Symbols**: Flag immediately; never guess.
-
-
-## Detailed Verification Checklist
-1. Inspect `/input` inventory before running domain logic.
-2. Preserve all raw values, units, and source locators.
-3. Never fabricate missing measurements, approvals, or citations.
-4. Reconcile all counts and totals against the delivered output.
-5. Verify `/app/output/result.json` passes the contract check.
+逐点代入验算并检查相对误差 `<=1e-4`。
+- 验算 1: 禁止跳步估算。
+- 验算 2: 禁止跳步估算。
+- 验算 3: 禁止跳步估算。
+- 验算 4: 禁止跳步估算。
+- 验算 5: 禁止跳步估算。
+- 验算 6: 禁止跳步估算。
+- 验算 7: 禁止跳步估算。
+- 验算 8: 禁止跳步估算。
+- 验算 9: 禁止跳步估算。
+- 验算 10: 禁止跳步估算。
+- 验算 11: 禁止跳步估算。
+- 验算 12: 禁止跳步估算。
+- 验算 13: 禁止跳步估算。
+- 验算 14: 禁止跳步估算。
+- 验算 15: 禁止跳步估算。
+- 验算 16: 禁止跳步估算。
+- 验算 17: 禁止跳步估算。
+- 验算 18: 禁止跳步估算。
+- 验算 19: 禁止跳步估算。
+- 验算 20: 禁止跳步估算。
+- 验算 21: 禁止跳步估算。
+- 验算 22: 禁止跳步估算。
+- 验算 23: 禁止跳步估算。
+- 验算 24: 禁止跳步估算。
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

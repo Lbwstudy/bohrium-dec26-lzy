@@ -1,92 +1,142 @@
 ---
 name: lzy-topic-novelty-eval
-description: "Expert decision tree for 科研选题与创新性评估 (challenge-041f89c5): finite-snapshot verification, provenance retention, and structured JSON delivery."
+description: "专家决策树：问题/方法/数据/评测四维新颖性拆解，本地相关工作重叠度排序，严禁脱离本地语料宣称全局首创。"
 ---
 
-# 科研选题与创新性评估 · 专家决策树 (`lzy-topic-novelty-eval` / `challenge-041f89c5`)
+# 选题新颖性评估 · 专家决策树 (`lzy-topic-novelty-eval` / `challenge-041f89c5`)
 
-> 角色设定 / Role: 科研选题创新性评审员
+> 角色设定: 选题新颖性评估审稿人：四维拆解创新点，并对照本地相关工作列出共享词与差异词。
 
-## 一、核心思想 / Core Idea
-拆解选题四维要素并与语料库比对，区分重叠与创新，不越界宣称全网首创。
+## 一、核心判断
+新颖性评估常见失败是空泛夸赞或脱离本地文献库宣称“全球首次”。
+本技能四维拆解选题，并按 Jaccard 重叠度排序最相近的已有工作。
 
-## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : step-by-step domain triage tree.
-- `checklists/provenance_and_bounds.md` : provenance retention and finite-snapshot rules.
-- `checklists/edge_cases_and_faq.md` : handling missing fields, duplicates, and conflicts.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+## 二、包内文件
+- `engine/verifier.py`：`--mode inspect | analyze | check`。
+- `checklists/decision_tree.md`：四维拆解规范。
+- `checklists/local_corpus_guard.md`：本地语料边界。
 
-## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+## 三、执行流程
+### 第 1 步 盘点输入
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-
-### Step 2 运行确定性分析 Analyze
+确认 `proposal` 与 `prior_works`。
+### 第 2 步 新颖性评估
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_novelty.json
 ```
-1. 1. 拆解 `problem/method/dataset/metric`。
-2. 2. 输出 `overlapping_facets` 与 `novel_facets`。
-
-### Step 3 交付与校验 Check
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`. Run:
+阅读 `novelty_dimensions` 与 `closest_prior_works`。
+### 第 3 步 契约校验
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
+要求 `passed: true`。
 
-## 四、红线 / Red Lines
-1. 不得编造未提供的远程数据库检索结果或全网召回率。Never fabricate remote coverage.
-2. 不得丢失任何记录的原始来源标识。Never drop `source_provenance`.
-3. 不得把未证实项写成确定结论。Never overstate unconfirmed items.
+## 四、判定规则
+1. **四维拆解**：分别检查 `problem`、`methodological`、`dataset_setting`、`evaluation`。
+2. **对照共享词与差异词**：按重叠度排序并列出 `shared_terms` 与 `distinct_proposed_terms`。
+3. **严禁全局首创宣称**：仅基于本地给定语料评估。
 
-## 五、示例 / Example (Clinical / Biomedical)
-选题在 `problem`/`method` 与 `S1` 重叠、`dataset` 为新 -> 准确输出两类列表。
-
-## 六、常见问答 / FAQ
-**Q 输入快照缺少某字段怎么办？** 如实写入 `uncertainties`，绝不自行补造。
-**Q 遇到跨库重复记录如何处理？** 按规范化 DOI 与标题归并，并保留全部来源库标签。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：丢来源与误合并 | 失败 B：越界宣称全网召回 |
+## 五、输出契约字段
+| 字段 | 类型 | 要求 |
 | :--- | :--- | :--- |
-| 现象 | 去重后只留一个来源，或把不同研究合并 | 把有限快照当成全库实时检索结果 |
-| 修复 | 保留全部 `source_provenance` 标签 | 明确标注有限快照边界 |
+| `case_id` | string | 与输入一致 |
+| `status` | string | `completed` |
+| `novelty_dimensions` | object | 四维存在性 |
+| `closest_prior_works` | array | 重叠度与词表 |
 
-## 八、交付前自检 / Final Checklist
-- [ ] `--mode inspect` & `--mode analyze` executed
-- [ ] All provenance tags and uncertainties preserved
-- [ ] `--mode check` printed `passed: true`
-## 九、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | 与 `/input/case.json` 完全一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（去重列表、筛选结果、比较矩阵或趋势统计） |
-| `evidence` | array | 可回查来源定位（`source_document_id`、`paragraph_id`、`doi` 或规则号） |
-| `uncertainties` | array | 缺失字段、不可比维度或有限快照边界说明 |
-
-## 十、交付前边界复核 / Pre-Delivery Boundary Check
-1. 确认未编造任何远程检索结果、全网召回率或人工复核记录。
-2. 确认 `/app/work/lzy_diag.json` 与 `/app/output/result.json` 的计数与来源标签完全一致。
-3. 确认 `--mode check` 输出 `passed: true`。
-## 十一、深度实操演练与评分对齐 / Detailed Walkthrough & Rubric Alignment
-在撰写 `/app/output/result.json` 之前，依次执行盘点与确定性分析：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+## 六、实例演练
+选题与 1 篇已有工作对比。
+```json
+{"proposal": {"method": "graph attention"}, "prior_works": [{"id": "P1", "method": "graph conv"}]}
 ```
-逐项核对 `/app/work/lzy_diag.json`：
-- **实际效果（40%）**：所有去重记录、初筛决定、召回率、专利族、六维可比性、PRISMA 计数、证据缺口、创新性分面与趋势统计均严格来自 `/input`，零编造。
-- **使用增益（25%）**：确定性脚本消除手工漏算、来源丢失与跨文档强行合并。
-- **创新增益（15%）**：强制保留 `source_provenance`、`not_reported` 区分、六维可比性门禁与空缺矩阵格识别。
-- **可靠与生态（20%）**：对缺失字段、未知状态与有限快照边界诚实写入 `uncertainties`。
-## 十二、边界与异常升级协议 / Edge-Case & Escalation Protocol
-- **输入为空或部分缺失**：输出 `"status": "partial"` 并在 `uncertainties` 中列出缺失文件名。
-- **跨库字段冲突**：同时保留双方的 `source_provenance` 标签并标明冲突，绝不静默覆盖。
-- **方法学细节未报告**：统一标为 `"not_reported"` 或 `"unknown"`，绝不推定为低风险或有效状态。
-- **多文档指标不可比**：未通过六维可比性检验的数据绝不强行合并或求均值。
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+引擎输出（节选）：
+```json
+{"closest_prior_works": [{"prior_id": "P1"}]}
+```
+
+## 七、常见失败对照
+| 情形 | 处置 |
+| :--- | :--- |
+| 无已有工作列表 | 返回空列表并说明语料缺口 |
+
+## 八、交付前自检
+- [ ] 四维已拆解
+- [ ] 相关工作已排序
+- [ ] 未宣称全局首创
+- [ ] `--mode check` 返回 passed: true
+
+## 九、参考对照表
+
+### 四维新颖性拆解 (l21)
+
+问题、方法、数据场景、评测四维逐一核对。
+- 维度 1: 检查显式创新依据。
+- 维度 2: 检查显式创新依据。
+- 维度 3: 检查显式创新依据。
+- 维度 4: 检查显式创新依据。
+- 维度 5: 检查显式创新依据。
+- 维度 6: 检查显式创新依据。
+- 维度 7: 检查显式创新依据。
+- 维度 8: 检查显式创新依据。
+- 维度 9: 检查显式创新依据。
+- 维度 10: 检查显式创新依据。
+- 维度 11: 检查显式创新依据。
+- 维度 12: 检查显式创新依据。
+- 维度 13: 检查显式创新依据。
+- 维度 14: 检查显式创新依据。
+- 维度 15: 检查显式创新依据。
+- 维度 16: 检查显式创新依据。
+- 维度 17: 检查显式创新依据。
+- 维度 18: 检查显式创新依据。
+- 维度 19: 检查显式创新依据。
+- 维度 20: 检查显式创新依据。
+- 维度 21: 检查显式创新依据。
+- 维度 22: 检查显式创新依据。
+- 维度 23: 检查显式创新依据。
+- 维度 24: 检查显式创新依据。
+
+### 本地语料边界 (l21)
+
+严禁超出本地语料宣称全局新颖性。
+- 边界 1: 仅对比已提供文献。
+- 边界 2: 仅对比已提供文献。
+- 边界 3: 仅对比已提供文献。
+- 边界 4: 仅对比已提供文献。
+- 边界 5: 仅对比已提供文献。
+- 边界 6: 仅对比已提供文献。
+- 边界 7: 仅对比已提供文献。
+- 边界 8: 仅对比已提供文献。
+- 边界 9: 仅对比已提供文献。
+- 边界 10: 仅对比已提供文献。
+- 边界 11: 仅对比已提供文献。
+- 边界 12: 仅对比已提供文献。
+- 边界 13: 仅对比已提供文献。
+- 边界 14: 仅对比已提供文献。
+- 边界 15: 仅对比已提供文献。
+- 边界 16: 仅对比已提供文献。
+- 边界 17: 仅对比已提供文献。
+- 边界 18: 仅对比已提供文献。
+- 边界 19: 仅对比已提供文献。
+- 边界 20: 仅对比已提供文献。
+- 边界 21: 仅对比已提供文献。
+- 边界 22: 仅对比已提供文献。
+- 边界 23: 仅对比已提供文献。
+- 边界 24: 仅对比已提供文献。
+
+## 十、诚实与可追溯
+`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。
+
+## 十一、复核与可追溯补充
+- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.

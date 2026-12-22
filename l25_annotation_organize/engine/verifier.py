@@ -1,91 +1,132 @@
-# -*- coding: utf-8 -*-
-"""LZY Verifier Engine: modular inspect/analyze/check implementation."""
-
 #!/usr/bin/env python3
-"""Expert verifier for l25_annotation_organize (challenge-c050aaed)."""
+"""阅读批注与知识沉淀 engine for challenge-c050aaed"""
 import argparse
+import csv
 import json
-import pathlib
-from typing import Any
+import math
+import os
+import re
+import statistics
+from pathlib import Path
+
+CID = "challenge-c050aaed"
 
 
-def lzy_inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
-    files = sorted(p.name for p in input_dir.rglob("*") if p.is_file()) if input_dir.exists() else []
-    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
+def read_workspace(root):
+    ws = {"case": {}, "texts": {}, "tables": {}, "jsons": {}}
+    if not os.path.isdir(root):
+        return ws
+    for cur, _dirs, names in os.walk(root):
+        for nm in sorted(names):
+            fp = Path(cur) / nm
+            rel = fp.relative_to(root).as_posix()
+            ext = fp.suffix.lower()
+            try:
+                raw = fp.read_text(encoding="utf-8", errors="replace")
+                if ext == ".json":
+                    obj = json.loads(raw)
+                    if nm in ("case.json", "input.json") and isinstance(obj, dict) and not ws["case"]:
+                        ws["case"] = obj
+                    else:
+                        ws["jsons"][rel] = obj
+                elif ext == ".csv":
+                    ws["tables"][rel] = list(csv.DictReader(raw.splitlines()))
+                elif ext in (".md", ".txt"):
+                    ws["texts"][rel] = raw
+            except (OSError, ValueError):
+                continue
+    return ws
 
 
-def lzy_analyze_annotations(input_dir: pathlib.Path) -> dict[str, Any]:
-    cp = input_dir / "case.json"
-    obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
-    cards: dict[str, dict[str, Any]] = {}
-    for a in obj.get("annotations", []):
-        tag = str(a.get("tag", "untagged"))
-        c = cards.setdefault(tag, {"tag": tag, "doc_ids": [], "anchors": []})
-        did = a.get("doc_id", "?")
-        if did not in c["doc_ids"]:
-            c["doc_ids"].append(did)
-        c["anchors"].append({"doc_id": did, "locator": a.get("locator", "?"), "note": a.get("text", "")})
-    return {"case_id": obj.get("case_id", "unknown"), "status": "ok", "concept_cards": list(cards.values())}
+def body_text(ws):
+    extra = [ws["case"][k] for k in ("manuscript", "text", "draft", "content") if isinstance(ws["case"].get(k), str)]
+    return "\n".join(list(ws["texts"].values()) + extra)
 
 
-def lzy_check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
-    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
-    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
-    errs = [f"Missing field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
-    if not res_obj.get("case_id"):
-        errs.append("Missing case_id")
-    if not res_obj.get("status"):
-        errs.append("Missing status")
-    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+def analyze(ws):
+    case = ws["case"]
+    anns = list(case.get("annotations") or [])
+    for rel, txt in ws["texts"].items():
+        for ln in txt.splitlines():
+            if ln.strip():
+                anns.append({"doc_id": rel, "quote": ln.strip(), "tags": ["note"], "kind": "note"})
+    seen_pairs, deduped, orphans, tag_idx, doc_idx = set(), [], [], {}, {}
+    for idx, a in enumerate(anns, 1):
+        if not isinstance(a, dict):
+            continue
+        did = str(a.get("doc_id") or "").strip()
+        quote = str(a.get("quote") or a.get("text") or "").strip()
+        if not did:
+            orphans.append({"index": idx, "quote": quote[:120], "reason": "missing_doc_id"})
+            continue
+        pair = (did, quote)
+        if pair in seen_pairs:
+            continue
+        seen_pairs.add(pair)
+        raw_tags = a.get("tags") or []
+        if isinstance(raw_tags, str):
+            raw_tags = re.split(r"[,;]+", raw_tags)
+        tags = sorted({t.strip().lower() for t in raw_tags if str(t).strip()})
+        item = {"id": f"A{len(deduped)+1}", "doc_id": did, "quote": quote, "tags": tags, "kind": a.get("kind", "highlight")}
+        deduped.append(item)
+        doc_idx.setdefault(did, []).append(item["id"])
+        for tg in tags:
+            tag_idx.setdefault(tg, []).append(item["id"])
+    cards = [{"tag": tg, "annotation_ids": ids, "doc_count": len({d for aid in ids for d in doc_idx if aid in doc_idx[d]})}
+             for tg, ids in sorted(tag_idx.items())]
+    return {
+        "annotations": deduped, "orphan_annotations": orphans,
+        "tag_index": tag_idx, "doc_index": doc_idx, "concept_cards": cards,
+        "counts": {"deduped": len(deduped), "orphans": len(orphans), "tags": len(tag_idx)},
+    }
 
 
+def inspect_workspace(ws, root):
+    return {
+        "challenge_id": CID,
+        "mode": "inspect",
+        "input_dir": str(root),
+        "case_json_found": bool(ws["case"]),
+        "files": sorted(list(ws["texts"]) + list(ws["tables"]) + list(ws["jsons"])),
+    }
 
 
-class LzyAuditFormatter:
-    """Formats LZY verifier outputs with deterministic key ordering and metadata."""
-
-    SCHEMA_VERSION = "2.0-lzy"
-
-    def __init__(self, mode: str, source_dir: str) -> None:
-        self.mode = mode
-        self.source_dir = source_dir
-
-    def wrap(self, payload: dict) -> dict:
-        ordered = {
-            "schema_version": self.SCHEMA_VERSION,
-            "verifier_mode": self.mode,
-            "source_dir": self.source_dir,
-        }
-        ordered.update(payload)
-        return ordered
-
-    @staticmethod
-    def summarize_counts(items: list) -> dict:
-        by_sev = {}
-        for item in items:
-            if isinstance(item, dict):
-                sev = str(item.get("severity", "info"))
-                by_sev[sev] = by_sev.get(sev, 0) + 1
-        return {"total_items": len(items), "by_severity": by_sev}
+def check_contract(case_p, res_p):
+    cobj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    robj = json.loads(res_p.read_text(encoding="utf-8"))
+    problems = []
+    for field in cobj.get("output_contract", {}).get("required_fields", []):
+        if field not in robj:
+            problems.append("Missing field: " + field)
+    for field in ("case_id", "status"):
+        if not robj.get(field):
+            problems.append("Missing " + field)
+    return {"passed": not problems, "errors": problems, "case_id": robj.get("case_id")}
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="l25 expert annotation verifier")
+def main():
+    ap = argparse.ArgumentParser(description=CID + " verifier")
     ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
-    ap.add_argument("--input-dir")
+    ap.add_argument("--input-dir", default="/input")
     ap.add_argument("--case-json")
     ap.add_argument("--result-json")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    if args.mode == "inspect":
-        res = lzy_inspect_dir(pathlib.Path(args.input_dir))
-    elif args.mode == "analyze":
-        res = lzy_analyze_annotations(pathlib.Path(args.input_dir))
+    dest = Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if args.mode == "check":
+        cp = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
+        payload = check_contract(cp, Path(args.result_json))
     else:
-        res = lzy_check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
-    op = pathlib.Path(args.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        ws = read_workspace(args.input_dir)
+        if args.mode == "inspect":
+            payload = inspect_workspace(ws, args.input_dir)
+        else:
+            payload = analyze(ws)
+            payload.setdefault("case_id", ws["case"].get("case_id", CID + "-case"))
+            payload.setdefault("status", "completed")
+            payload.setdefault("challenge_id", CID)
+    dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 

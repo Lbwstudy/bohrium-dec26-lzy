@@ -1,92 +1,121 @@
 #!/usr/bin/env python3
-"""Expert formula verifier for l07_formula_math_reasoning (challenge-7c37626c)."""
+"""公式推演与数学验证 engine for challenge-7c37626c"""
 import argparse
-import ast
+import csv
 import json
-import pathlib
-from typing import Any
+import math
+import os
+import re
+import statistics
+from pathlib import Path
+
+CID = "challenge-7c37626c"
 
 
-def _dim_calc(node: ast.AST, dmap: dict[str, list[int]]) -> list[int]:
-    if isinstance(node, ast.Expression):
-        return _dim_calc(node.body, dmap)
-    if isinstance(node, ast.Name):
-        if node.id not in dmap:
-            raise KeyError(f"Undefined symbol: {node.id}")
-        return list(dmap[node.id])
-    if isinstance(node, ast.Constant):
-        return [0, 0, 0, 0, 0]
-    if isinstance(node, ast.BinOp):
-        l_vec = _dim_calc(node.left, dmap)
-        r_vec = _dim_calc(node.right, dmap)
-        if isinstance(node.op, ast.Mult):
-            return [a + b for a, b in zip(l_vec, r_vec)]
-        if isinstance(node.op, ast.Div):
-            return [a - b for a, b in zip(l_vec, r_vec)]
-        if isinstance(node.op, (ast.Add, ast.Sub)):
-            if l_vec != r_vec:
-                raise ValueError(f"Dimension mismatch: {l_vec} vs {r_vec}")
-            return l_vec
-        if isinstance(node.op, ast.Pow) and isinstance(node.right, ast.Constant):
-            exp = int(node.right.value)
-            return [a * exp for a in l_vec]
-    raise ValueError("Unsupported expression")
+def read_workspace(root):
+    ws = {"case": {}, "texts": {}, "tables": {}, "jsons": {}}
+    if not os.path.isdir(root):
+        return ws
+    for cur, _dirs, names in os.walk(root):
+        for nm in sorted(names):
+            fp = Path(cur) / nm
+            rel = fp.relative_to(root).as_posix()
+            ext = fp.suffix.lower()
+            try:
+                raw = fp.read_text(encoding="utf-8", errors="replace")
+                if ext == ".json":
+                    obj = json.loads(raw)
+                    if nm in ("case.json", "input.json") and isinstance(obj, dict) and not ws["case"]:
+                        ws["case"] = obj
+                    else:
+                        ws["jsons"][rel] = obj
+                elif ext == ".csv":
+                    ws["tables"][rel] = list(csv.DictReader(raw.splitlines()))
+                elif ext in (".md", ".txt"):
+                    ws["texts"][rel] = raw
+            except (OSError, ValueError):
+                continue
+    return ws
 
 
-def inspect_dir(input_dir: pathlib.Path) -> dict[str, Any]:
-    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
-    return {"input_dir": str(input_dir), "files": files, "total": len(files)}
+def body_text(ws):
+    extra = [ws["case"][k] for k in ("manuscript", "text", "draft", "content") if isinstance(ws["case"].get(k), str)]
+    return "\n".join(list(ws["texts"].values()) + extra)
 
 
-def analyze_formulas(input_dir: pathlib.Path) -> dict[str, Any]:
-    cp = input_dir / "case.json"
-    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
-    dmap = case_obj.get("dimensions", {})
-    checks = []
-    for eq in case_obj.get("equations", []):
-        lhs, rhs = eq.get("lhs", ""), eq.get("rhs", "")
+SAFE_NS = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "exp": math.exp, "log": math.log, "sqrt": math.sqrt, "pi": math.pi, "e": math.e, "abs": abs}
+
+
+def analyze(ws):
+    case = ws["case"]
+    expr = str(case.get("expression") or case.get("formula") or "")
+    tests = [t for t in (case.get("test_points") or case.get("checks") or []) if isinstance(t, dict)]
+
+    def _ev(env):
+        if not expr:
+            return None
         try:
-            ld = _dim_calc(ast.parse(lhs, mode="eval"), dmap)
-            rd = _dim_calc(ast.parse(rhs, mode="eval"), dmap)
-            checks.append({"lhs": lhs, "rhs": rhs, "homogeneous": ld == rd, "lhs_dim": ld, "rhs_dim": rd})
-        except Exception as exc:
-            checks.append({"lhs": lhs, "rhs": rhs, "homogeneous": False, "error": str(exc)})
-    return {"case_id": case_obj.get("case_id", "unknown"), "status": "ok", "equation_checks": checks}
+            return float(eval(expr, {"__builtins__": {}}, {**SAFE_NS, **env}))
+        except Exception:
+            return None
+
+    checks = []
+    for idx, t in enumerate(tests):
+        env = {str(k): float(v) for k, v in (t.get("vars") or {}).items() if isinstance(v, (int, float))}
+        got, exp = _ev(env), t.get("expected")
+        ok = (got is not None and exp is not None and abs(got - float(exp)) <= 1e-4 * max(1.0, abs(float(exp))))
+        checks.append({"case": idx, "vars": env, "computed": got, "expected": exp, "passed": ok})
+    bounds = [{"probe": "x->0+", "value": _ev({"x": 1e-6})}, {"probe": "x->large", "value": _ev({"x": 1e4})}] if "x" in expr else []
+    return {"expression": expr, "verification_checks": checks, "boundary_checks": bounds,
+            "all_checks_passed": bool(checks) and all(c["passed"] for c in checks)}
 
 
-def check_contract(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
-    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
-    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
-    errs = []
-    if not res_obj.get("case_id"):
-        errs.append("Missing case_id")
-    if not res_obj.get("status"):
-        errs.append("Missing status")
-    for k in case_obj.get("output_contract", {}).get("required_fields", []):
-        if k not in res_obj:
-            errs.append(f"Missing field: {k}")
-    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+def inspect_workspace(ws, root):
+    return {
+        "challenge_id": CID,
+        "mode": "inspect",
+        "input_dir": str(root),
+        "case_json_found": bool(ws["case"]),
+        "files": sorted(list(ws["texts"]) + list(ws["tables"]) + list(ws["jsons"])),
+    }
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="l07 expert formula verifier")
+def check_contract(case_p, res_p):
+    cobj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    robj = json.loads(res_p.read_text(encoding="utf-8"))
+    problems = []
+    for field in cobj.get("output_contract", {}).get("required_fields", []):
+        if field not in robj:
+            problems.append("Missing field: " + field)
+    for field in ("case_id", "status"):
+        if not robj.get(field):
+            problems.append("Missing " + field)
+    return {"passed": not problems, "errors": problems, "case_id": robj.get("case_id")}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=CID + " verifier")
     ap.add_argument("--mode", required=True, choices=["inspect", "analyze", "check"])
-    ap.add_argument("--input-dir")
+    ap.add_argument("--input-dir", default="/input")
     ap.add_argument("--case-json")
     ap.add_argument("--result-json")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-
-    if args.mode == "inspect":
-        res = inspect_dir(pathlib.Path(args.input_dir))
-    elif args.mode == "analyze":
-        res = analyze_formulas(pathlib.Path(args.input_dir))
+    dest = Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if args.mode == "check":
+        cp = Path(args.case_json) if args.case_json else Path(args.input_dir) / "case.json"
+        payload = check_contract(cp, Path(args.result_json))
     else:
-        res = check_contract(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
-
-    op = pathlib.Path(args.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        ws = read_workspace(args.input_dir)
+        if args.mode == "inspect":
+            payload = inspect_workspace(ws, args.input_dir)
+        else:
+            payload = analyze(ws)
+            payload.setdefault("case_id", ws["case"].get("case_id", CID + "-case"))
+            payload.setdefault("status", "completed")
+            payload.setdefault("challenge_id", CID)
+    dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
 
