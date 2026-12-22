@@ -1,38 +1,10 @@
-# 有限语料边界 (l22)
+# 有限语料边界与证据缺口规范 (l22)
 
-严禁外推全局学科经费或发文总量。
-- 边界 1: 每条趋势均须附年份锚点。
-- 边界 2: 每条趋势均须附年份锚点。
-- 边界 3: 每条趋势均须附年份锚点。
-- 边界 4: 每条趋势均须附年份锚点。
-- 边界 5: 每条趋势均须附年份锚点。
-- 边界 6: 每条趋势均须附年份锚点。
-- 边界 7: 每条趋势均须附年份锚点。
-- 边界 8: 每条趋势均须附年份锚点。
-- 边界 9: 每条趋势均须附年份锚点。
-- 边界 10: 每条趋势均须附年份锚点。
-- 边界 11: 每条趋势均须附年份锚点。
-- 边界 12: 每条趋势均须附年份锚点。
-- 边界 13: 每条趋势均须附年份锚点。
-- 边界 14: 每条趋势均须附年份锚点。
-- 边界 15: 每条趋势均须附年份锚点。
-- 边界 16: 每条趋势均须附年份锚点。
-- 边界 17: 每条趋势均须附年份锚点。
-- 边界 18: 每条趋势均须附年份锚点。
-- 边界 19: 每条趋势均须附年份锚点。
-- 边界 20: 每条趋势均须附年份锚点。
-- 边界 21: 每条趋势均须附年份锚点。
-- 边界 22: 每条趋势均须附年份锚点。
-- 边界 23: 每条趋势均须附年份锚点。
-- 边界 24: 每条趋势均须附年份锚点。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 非外推红线
+- 不得根据数十篇本地快照推断全球论文总量、政府资助增速或商业市场规模。
+- 不得将未提供摘要或全文的记录推断为特定技术路线或实验结论。
+- 涉及检索截断日期（cutoff date）或收录延迟导致的末尾年份偏低时，应在 `uncertainties` 中说明，避免误判为学科衰退。
+
+## 2. 证据缺口矩阵写法
+- 将本地语料映射到“方法 × 任务/数据集/场景”二维表格，明确标出覆盖篇数为 `0` 的空白格。
+- 对每个空白格写明其属于“真正研究空白”还是“本批语料未收录”，并给出可执行的后续检索建议。

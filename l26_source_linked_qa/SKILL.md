@@ -93,3 +93,8 @@ python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy
 5. **Verifier Mode Separation**: Keep inspect (inventory), nalyze (rule evaluation), and check (threshold gate) decoupled for modular regression testing.
 6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
 6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+
+## 八、强溯源锚点与拒答门禁细则
+- **逐句绑定来源**：答案中的每个数值、单位、条件与因果判断，均须附带精确来源锚点（如 `[doc_id#section/line]`），严禁出现无出处的总结句。
+- **证据不足必须拒答**：若 `/input` 中不存在直接支撑问题的原文片段，必须明确返回 `insufficient_evidence` 并指出缺失的具体信息，严禁凭借模型先验记忆补答。
+- **跨文档冲突并列呈现**：当两份本地文档给出不同数值或相反结论时，同时列出双方原文依据与来源标识，不得强行折中或静默覆盖。

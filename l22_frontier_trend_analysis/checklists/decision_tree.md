@@ -1,38 +1,18 @@
-# 突现率与 CAGR 规范 (l22)
+# 突现率与 CAGR 判定树 (l22)
 
-`burst = (late + 0.5) / (early + 0.5)`。
-- 核对 1: 严格按本地年份计数。
-- 核对 2: 严格按本地年份计数。
-- 核对 3: 严格按本地年份计数。
-- 核对 4: 严格按本地年份计数。
-- 核对 5: 严格按本地年份计数。
-- 核对 6: 严格按本地年份计数。
-- 核对 7: 严格按本地年份计数。
-- 核对 8: 严格按本地年份计数。
-- 核对 9: 严格按本地年份计数。
-- 核对 10: 严格按本地年份计数。
-- 核对 11: 严格按本地年份计数。
-- 核对 12: 严格按本地年份计数。
-- 核对 13: 严格按本地年份计数。
-- 核对 14: 严格按本地年份计数。
-- 核对 15: 严格按本地年份计数。
-- 核对 16: 严格按本地年份计数。
-- 核对 17: 严格按本地年份计数。
-- 核对 18: 严格按本地年份计数。
-- 核对 19: 严格按本地年份计数。
-- 核对 20: 严格按本地年份计数。
-- 核对 21: 严格按本地年份计数。
-- 核对 22: 严格按本地年份计数。
-- 核对 23: 严格按本地年份计数。
-- 核对 24: 严格按本地年份计数。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 年度分布与早晚期均衡检查
+- 仅统计原始记录中明确给出的 `year` 字段（整数或 4 位年份字符串），不得对缺失年份做线性插值。
+- 默认取排序后年份的中位数作为 `split_year`（若输入显式指定 `split_year` 则优先使用）。
+- 计算 `early_total`（`year < split_year`）与 `late_total`（`year >= split_year`）；若任一侧少于 3 篇，在报告中显式标注小样本置信度限制。
+
+## 2. 平滑关键词突现率公式
+为避免早期频次为 0 时出现除零错误，统一采用 Laplace 平滑：
+- `burst_ratio = round((late_count + 0.5) / (early_count + 0.5), 3)`
+- **`emerging`**：`burst_ratio >= 1.50`
+- **`steady`**：`0.67 < burst_ratio < 1.50`
+- **`declining_or_saturated`**：`burst_ratio <= 0.67`
+
+## 3. CAGR 与拐点年份
+- 跨度 `span = max(1, last_year - first_year)`
+- `cagr = round(((count[last_year] / max(1, count[first_year])) ** (1.0 / span)) - 1.0, 4)`
+- `inflection_year`：取年度篇数一阶差分 `count[y] - count[y-1]` 最大的年份。

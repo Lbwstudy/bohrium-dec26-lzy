@@ -93,3 +93,8 @@ Case: Cohort table `cohort.csv` (`n = 126`, `OR = 1.82`, `p = 0.014`) + `protoco
 - Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
 - Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
 - Confirm all locked spans and required negative/design boundaries remain intact.
+
+## 八、素材数值锁、引文锁与 IMRaD 一致性核验
+- **百分百素材溯源**：成稿中的每个数字、样本量 `n`、百分比、`p` 值与实验条件，均须能在给定素材中找到完全一致的原始记录；严禁补造未提供的背景统计数据。
+- **零虚构参考文献**：仅允许引用 `/input` 中明确给出的文献条目，严禁编造 DOI、期刊名或占位引文。
+- **IMRaD 四节口径一致**：确保引言、方法、结果与讨论中的研究目的、关键参数、核心结果与局限边界前后完全对应，论断力度不超过素材证据强度。
