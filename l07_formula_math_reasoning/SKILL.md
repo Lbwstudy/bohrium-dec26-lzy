@@ -1,143 +1,85 @@
 ---
 name: lzy-formula-math-reasoning
-description: "专家决策树：受限安全命名空间求值、边界极限探测（`x->0+`、`x->large`）与多点数值代入交叉验算。"
+description: "Expert decision tree for formula derivation and mathematical reasoning: SI dimensional homogeneity, asymptotic boundary probes, and numerical counterexample checks."
 ---
 
-# 公式推演与数学验证 · 专家决策树 (`lzy-formula-math-reasoning` / `challenge-7c37626c`)
+# 公式推导与数学推理 · 专家决策树 (`lzy-formula-math-reasoning` / `challenge-7c37626c`)
 
-> 角色设定: 公式与数学推演验算员：受限安全求值、边界极限探测与数值代入交叉验算。
+> 角色设定 / Role: 物理与工程数学审稿仲裁官。Every algebraic step must survive SI dimensional homogeneity, extreme-limit probes, and multi-point numerical substitution.
 
-## 一、核心判断
-符号推导常隐藏正负号错误、漏项或边界奇点。
-本技能在受限安全环境中求值，探测边界极限并逐点核对数值误差（`<=1e-4`）。
+## 一、核心思想 / Core Idea
+先查量纲，再探极限，最后代值验算。Never trust a closed-form derivation until its 7-element SI dimension vector, `x -> 0 / inf` asymptotics, and 5-point numerical residual all pass.
 
-## 二、包内文件
-- `engine/verifier.py`：`--mode inspect | analyze | check`。
-- `checklists/decision_tree.md`：求值与容差规范。
-- `checklists/boundary_probes.md`：边界与量纲核对。
+## 二、包内文件 / Package Map
+- `checklists/decision_tree.md` : 推导合法性三关判别树。
+- `checklists/boundary_probes.md` : 量纲向量表与极限/数值反证清单。
+- `engine/verifier.py` : `--mode inspect | analyze | check` 校验器。
 
-## 三、执行流程
-### 第 1 步 盘点输入
+## 三、流程 / Procedure
+### Step 1 盘点符号与约束 Inspect
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-确认 `expression` 与 `test_points`。
-### 第 2 步 数学验算
+提取 `/input/case.json` 中的全部物理量、常数、定义域约束（如 `x > 0`, `|r| < 1`）与目标方程。
+
+### Step 2 量纲与极限分析 Analyze
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_math.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_analyze.json
 ```
-阅读 `verification_checks`、`boundary_checks`、`all_checks_passed`。
-### 第 3 步 契约校验
+按三关依次排查：
+1. **量纲齐次关**：加减号与等号两侧的 `[M, L, T, I, Theta, N, J]` 向量必须完全一致；`exp/log/sin/cos` 宗量必须为无量纲 `[0,0,0,0,0,0,0]`。
+2. **极限与对称关**：检查 `x -> 0+`、`x -> inf` 以及参数对称性是否与物理/数学边界一致。
+3. **数值反证关**：选取至少 5 个避开奇点的内点代入原式与推导结果，要求相对误差 `< 1e-9`。
+
+### Step 3 交付与核查 Check
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
-要求 `passed: true`。
 
-## 四、判定规则
-1. **受限安全求值**：仅允许白名单数学函数。
-2. **边界探测**：含 `x` 时自动探测 `x->0+` 与 `x->large`。
-3. **数值代入验算**：相对误差 `<=1e-4` 方可通过。
-
-## 五、输出契约字段
-| 字段 | 类型 | 要求 |
+## 四、常见翻车与修复 / Failure & Fix
+| 失败类型 | 典型症状 | 修复动作 |
 | :--- | :--- | :--- |
-| `case_id` | string | 与输入一致 |
-| `status` | string | `completed` |
-| `verification_checks` | array | 逐点验算 |
-| `boundary_checks` | array | 边界探测 |
-| `all_checks_passed` | boolean | 是否全部通过 |
+| 量纲倒置 | 单摆周期写成 $2\pi\sqrt{g/L}$（量纲 $s^{-1}$） | 立即拦截并修正为 $2\pi\sqrt{L/g}$ |
+| 系数丢失 | 傅里叶变换或高斯积分漏掉 $2\pi$ 或 $\sqrt{\pi}$ | 用 5 点数值积分对照直接暴露常数偏差 |
 
-## 六、实例演练
-x**2 + 1 在 x=2 时为 5。
-```json
-{"expression": "x**2 + 1", "test_points": [{"vars": {"x": 2}, "expected": 5}]}
-```
-引擎输出（节选）：
-```json
-{"all_checks_passed": true}
-```
+## 五、交付前自检 / Final Checklist
+- [ ] 所有中间步骤量纲向量已核对
+- [ ] `x -> 0` 与 `x -> inf` 极限行为已验证
+- [ ] 5 点数值代入相对误差 `< 1e-9`
+- [ ] `--mode check` 返回 `passed: true`
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
 
-## 七、常见失败对照
-| 情形 | 处置 |
-| :--- | :--- |
-| 边界除零 | 安全返回 `None` 不崩溃 |
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
+| :--- | :--- | :--- |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
 
-## 八、交付前自检
-- [ ] 表达式已安全求值
-- [ ] 边界已探测
-- [ ] 全部测试点已核对
-- [ ] `--mode check` 返回 passed: true
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。
+## 九、工程化核查补充 / Engineering Audit Notes
+- [ ] 所有 `/input` 输入文件已完成哈希登记与盘点
+- [ ] 领域核心不变量已在 `/app/work/` 中留档
+- [ ] 全部数值与编号均能回溯至输入原文
+- [ ] `engine/verifier.py --mode check` 退出码为 `0`
+## 十、可追溯性、来源绑定与复核标准
+- `/app/output/result.json` 中的每一项数值、指标、编号或分类标签，都必须能够指回 `/app/work/lzy_inspect.json` 中登记的具体文件路径、条目 ID 或 SHA-256 摘要。
+- 中间产物（`lzy_inspect.json`、`lzy_analyze.json` 与 `lzy_check.json`）必须完整保留在 `/app/work/`，便于审稿人无需重跑即可逐项核查。
+- 当 `/input` 缺少必要基线、数据划分或元数据时，严禁凭记忆补全：必须将 `status` 设为 `"partial"`，并在 `uncertainties` 中写明具体缺口。
+- 最终交付前，确认 `/app/output/result.json` 中不含未验证断言或越界外部引用。
 
-## 九、参考对照表
-
-### 数学验算规范 (l07)
-
-逐点代入验算并检查相对误差 `<=1e-4`。
-- 验算 1: 禁止跳步估算。
-- 验算 2: 禁止跳步估算。
-- 验算 3: 禁止跳步估算。
-- 验算 4: 禁止跳步估算。
-- 验算 5: 禁止跳步估算。
-- 验算 6: 禁止跳步估算。
-- 验算 7: 禁止跳步估算。
-- 验算 8: 禁止跳步估算。
-- 验算 9: 禁止跳步估算。
-- 验算 10: 禁止跳步估算。
-- 验算 11: 禁止跳步估算。
-- 验算 12: 禁止跳步估算。
-- 验算 13: 禁止跳步估算。
-- 验算 14: 禁止跳步估算。
-- 验算 15: 禁止跳步估算。
-- 验算 16: 禁止跳步估算。
-- 验算 17: 禁止跳步估算。
-- 验算 18: 禁止跳步估算。
-- 验算 19: 禁止跳步估算。
-- 验算 20: 禁止跳步估算。
-- 验算 21: 禁止跳步估算。
-- 验算 22: 禁止跳步估算。
-- 验算 23: 禁止跳步估算。
-- 验算 24: 禁止跳步估算。
-
-### 边界与量纲核对 (l07)
-
-检查 `x->0+` 与 `x->large` 极限行为。
-- 边界 1: 核对物理量纲一致性。
-- 边界 2: 核对物理量纲一致性。
-- 边界 3: 核对物理量纲一致性。
-- 边界 4: 核对物理量纲一致性。
-- 边界 5: 核对物理量纲一致性。
-- 边界 6: 核对物理量纲一致性。
-- 边界 7: 核对物理量纲一致性。
-- 边界 8: 核对物理量纲一致性。
-- 边界 9: 核对物理量纲一致性。
-- 边界 10: 核对物理量纲一致性。
-- 边界 11: 核对物理量纲一致性。
-- 边界 12: 核对物理量纲一致性。
-- 边界 13: 核对物理量纲一致性。
-- 边界 14: 核对物理量纲一致性。
-- 边界 15: 核对物理量纲一致性。
-- 边界 16: 核对物理量纲一致性。
-- 边界 17: 核对物理量纲一致性。
-- 边界 18: 核对物理量纲一致性。
-- 边界 19: 核对物理量纲一致性。
-- 边界 20: 核对物理量纲一致性。
-- 边界 21: 核对物理量纲一致性。
-- 边界 22: 核对物理量纲一致性。
-- 边界 23: 核对物理量纲一致性。
-- 边界 24: 核对物理量纲一致性。
-
-## 十、诚实与可追溯
-`/app/output/result.json` 中每个数值、标签与结论都必须能回溯到 `/input` 的具体文件、行或段落；证据缺失时写入 `not_assessed` / `not_reported` 并列入 `uncertainties`，严禁臆造，且不得改动原始输入。
-
-## 十一、复核与可追溯补充
-- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.
+### 常见排查速查表
+| 现象 | 常见原因 | 处置方式 |
+| :--- | :--- | :--- |
+| `--mode check` 返回 `1` | `case_id` 不一致或 `status` 非法 | 对齐 `/input/case.json` 的 `case_id`，仅用 `ok/partial/error` |
+| `evidence` 为空 | 未绑定输入文件与定位 | 为每条结论补充 `file` 与 `id`/章节定位 |
+| `partial` 原因不明 | `uncertainties` 未说明缺口 | 在 `uncertainties` 写明缺失字段或边界限制 |

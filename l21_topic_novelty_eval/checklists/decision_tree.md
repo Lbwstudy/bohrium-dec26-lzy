@@ -1,38 +1,12 @@
-# 四维新颖性拆解 (l21)
+# 创新性五维判别树与重叠度分级
 
-问题、方法、数据场景、评测四维逐一核对。
-- 维度 1: 检查显式创新依据。
-- 维度 2: 检查显式创新依据。
-- 维度 3: 检查显式创新依据。
-- 维度 4: 检查显式创新依据。
-- 维度 5: 检查显式创新依据。
-- 维度 6: 检查显式创新依据。
-- 维度 7: 检查显式创新依据。
-- 维度 8: 检查显式创新依据。
-- 维度 9: 检查显式创新依据。
-- 维度 10: 检查显式创新依据。
-- 维度 11: 检查显式创新依据。
-- 维度 12: 检查显式创新依据。
-- 维度 13: 检查显式创新依据。
-- 维度 14: 检查显式创新依据。
-- 维度 15: 检查显式创新依据。
-- 维度 16: 检查显式创新依据。
-- 维度 17: 检查显式创新依据。
-- 维度 18: 检查显式创新依据。
-- 维度 19: 检查显式创新依据。
-- 维度 20: 检查显式创新依据。
-- 维度 21: 检查显式创新依据。
-- 维度 22: 检查显式创新依据。
-- 维度 23: 检查显式创新依据。
-- 维度 24: 检查显式创新依据。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 重叠度四级判定
+- `direct_duplicate`（直接重复）：问题定义与核心机制均与已有工作高度重合。
+- `incremental_extension`（渐进改进）：沿用既有机制，在损失函数、尺度或局部模块上做增量扩展。
+- `orthogonal_complement`（正交互补）：针对同一瓶颈提出截然不同的解决路径。
+- `contradicting_evidence`（反例冲突）：已有工作已证明该方向存在根本性局限或负面结果。
+
+## 2. 综合结论映射
+- **高创新**：至少 2 个维度达到高分且无 `direct_duplicate` 记录。
+- **中等/增量**：具备明确的工程或跨领域迁移价值，但核心机制属渐进改进。
+- **低创新/饱和**：与 `/input` 中至少一篇文献在问题与机制上直接重叠。

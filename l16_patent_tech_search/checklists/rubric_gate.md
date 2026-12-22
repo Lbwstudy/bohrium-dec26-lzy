@@ -1,10 +1,7 @@
-# Expert Rubric Gate — l16_patent_tech_search
+# 法律状态与 FTO 风险分级矩阵
 
-- Inspect `/input/case.json`, `cases/C0X/input.json`, `common/output-requirements.md`, and raw `.docx`/`.xlsx`/`.sqlite`/`.csv` files.
-- Preserve 100% of exact numbers, units, p-values, citations, and `case_id`.
-- Never fabricate missing evidence; disclose limitations and unresolvable items explicitly.
-## Common Reviewer Pitfalls & Fixes
-- **Dropping provenance**: Deduplicating without keeping all source database tags loses traceability. Always store a list of `source_provenance`.
-- **Single-paper summary**: Multi-document comparison requires a common-field matrix and 6-axis comparability check across all supplied documents.
-- **Equating not_reported with low risk**: Missing methodological details must be tagged `not_reported`, never `low`.
-- **Unreconciled PRISMA counts**: Always verify `identified - duplicates == screened` and `full_text_assessed == included + sum(exclusion_reasons)`.
+| 法律状态 | 特征覆盖率 >= 0.80 | 覆盖率 0.50-0.79 | 覆盖率 < 0.50 |
+| :--- | :--- | :--- | :--- |
+| `granted`（有效授权） | `high` | `medium` | `low` |
+| `pending`（实审中） | `medium` | `medium` | `low` |
+| `expired` / `withdrawn` | `clear_expired` | `clear_expired` | `clear_expired` |

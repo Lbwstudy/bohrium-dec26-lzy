@@ -1,38 +1,12 @@
-# 数学验算规范 (l07)
+# 公式推导三关判别树
 
-逐点代入验算并检查相对误差 `<=1e-4`。
-- 验算 1: 禁止跳步估算。
-- 验算 2: 禁止跳步估算。
-- 验算 3: 禁止跳步估算。
-- 验算 4: 禁止跳步估算。
-- 验算 5: 禁止跳步估算。
-- 验算 6: 禁止跳步估算。
-- 验算 7: 禁止跳步估算。
-- 验算 8: 禁止跳步估算。
-- 验算 9: 禁止跳步估算。
-- 验算 10: 禁止跳步估算。
-- 验算 11: 禁止跳步估算。
-- 验算 12: 禁止跳步估算。
-- 验算 13: 禁止跳步估算。
-- 验算 14: 禁止跳步估算。
-- 验算 15: 禁止跳步估算。
-- 验算 16: 禁止跳步估算。
-- 验算 17: 禁止跳步估算。
-- 验算 18: 禁止跳步估算。
-- 验算 19: 禁止跳步估算。
-- 验算 20: 禁止跳步估算。
-- 验算 21: 禁止跳步估算。
-- 验算 22: 禁止跳步估算。
-- 验算 23: 禁止跳步估算。
-- 验算 24: 禁止跳步估算。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 第一关：量纲齐次性
+- 遇到 `A + B` 或 `A = B`：立即核对 `dim(A) == dim(B)`。若不等，判定当前步骤存在符号抄错或漏乘物理量，禁止继续向下推导。
+- 遇到超越函数 `exp(u)`、`ln(u)`、`sin(u)`：强制要求 `dim(u) == [0,0,0,0,0,0,0]`。
+
+## 第二关：边界与渐近探针
+- 令微扰参数 `epsilon -> 0`，验证结果是否退化为已知的无微扰基准解。
+- 令变量 `x -> inf`，验证是否符合预期的衰减、饱和或幂律标度。
+
+## 第三关：数值代入反证
+- 随机抽取 5 个满足定义域约束的数值点，分别计算原始方程残差与闭式解数值，相对误差超过 `1e-9` 即判定推导有误。

@@ -1,97 +1,56 @@
 ---
 name: lzy-sci-figure-interp
-description: "Expert decision tree for reading clinical and biomedical figures & tables: axis/unit verification, 3-tier evidence tagging, missing-figure gap isolation, and structured JSON/CSV output."
+description: "Expert decision tree for scientific figure interpretation: axis/unit/log-scale verification, SD vs SEM vs 95% CI error-bar distinction, and zero visual fabrication."
 ---
 
-# 科研图表解析 · 专家决策树 (`lzy-sci-figure-interp` / `challenge-f35e4ca5`)
+# 科研图表解读 · 专家决策树 (`lzy-sci-figure-interp` / `challenge-f35e4ca5`)
 
-> 角色设定 / Role: 审稿级图表核查员。Your job is to turn the provided figure and tables into verifiable structured data without ever guessing what is not shown.
+> 角色设定 / Role: 顶刊图表审稿与数据核查专家。Verify axis scales, units, error-bar definitions (SD vs SEM vs 95% CI), and significance markers without ever fabricating unreadable decimal values.
 
 ## 一、核心思想 / Core Idea
-读图先定标尺，再读数值，最后分清“眼见”与“推断”。First lock the axis scale and unit, then extract every curve, error bar, and table cell, and finally tag every statement with its evidence tier.
+先看坐标轴与对数刻度，再辨误差棒定义，看不清绝不猜精确小数。Never invent exact numeric values from low-resolution plots; report bounded intervals and log unreadable labels in `uncertainties`.
 
 ## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : step-by-step triage for linear/log/dual axes, survival curves, and tables.
-- `checklists/evidence_and_gaps.md` : 3-tier evidence definitions and missing-figure gap rules.
-- `templates/output_template.json` : structured deliverable skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check` (Pillow + NumPy).
+- `checklists/decision_tree.md` : 图表解读四步判别树。
+- `checklists/rubric_and_audit_ref.md` : 误差棒、显著性与子图核查规范。
+- `engine/verifier.py` : `--mode inspect | analyze | check` 校验器。
 
 ## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
-Open `/input/task.md`, `/input/case.json`, the 1 provided original figure image, and ALL provided original tables.
+### Step 1 盘点图表与图注文件 Inspect
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-**修订 v2 铁律**：以实际输入文件和原论文为唯一事实依据；若元数据领域标签与图片本身冲突，以图片为准。
 
-### Step 2 运行图像与表格分析 Analyze
+### Step 2 四步读图与边界核查 Analyze
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_analyze.json
 ```
-`analyze` measures image dimensions, ink bounding box, dark axis-line candidates, chromatic curve clusters, parses every `.csv`/`.tsv` table verbatim, and flags any figure caption lacking an image file under `missing_visual_gaps`.
+1. **坐标轴与刻度**：核对横纵轴物理量、单位以及是否为对数刻度（log10 / ln）或截断轴（broken axis）。
+2. **误差棒定义**：严格区分 `SD`（标准差）、`SEM`（标准误）与 `95% CI`（置信区间）；图注未说明时写入 `uncertainties`。
+3. **显著性与样本量**：将 `* / ** / ***` 对应到图注中的 p 值阈值与组别对比线，核对 `n` 是否与正文一致。
+4. **多子图对照**：按 `Panel A / B / C` 逐一绑定结论，严禁把 Panel A 的趋势张冠李戴到 Panel B。
 
-### Step 3 读图与定标 Read & Calibrate
-1. **轴与单位**：确认线性/对数/双纵轴、刻度起点与间隔、单位量级（如 `ng/mL` vs `μg/mL`、`mV` vs `V`）。
-2. **全要素提取**：曲线/柱高/箱线中位数、误差线（SD/SE/95% CI）、显著性星号（`*`/`**`/`***`）、比例尺与子图编号（A/B/C）。
-3. **表格逐行核对**：保留表头单位、`±` 范围与样本量 `n`。
-
-### Step 4 三层证据标注 Tag Evidence
-| 证据等级 Tag | 适用条件 When to use | 示例 Example |
-| :--- | :--- | :--- |
-| `图中直接可读` | Directly read from ticks, labels, scale bar, or table cells | 12-month survival = 78.4% (Table 1) |
-| `合理推断` | Bounded inference from visible trend + domain logic | Group A declines slower than Group B after month 6 |
-| `无法确定` | Unprovided figure, occluded curve, missing scale bar | Fig. S3 Kaplan-Meier curve (no image provided) |
-
-### Step 5 交付 Deliver
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, `missing_visual_gaps`, and `uncertainties`. Run:
+### Step 3 交付与核查 Check
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
 
-## 四、红线 / Red Lines
-1. 不得为未提供原图的图注编造像素读数。Never fabricate readings for unprovided figures.
-2. 不得把对数轴当线性轴插值。Never linearly interpolate a log10 axis.
-3. 不得把 `合理推断` 或 `无法确定` 写成 `图中直接可读`。Never overstate evidence tier.
-4. 不得遗漏任何已提供的原始数据表。Never skip provided tables.
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
 
-## 五、示例 / Example (Clinical Trial / Survival & Biomarker)
-Case: `fig1_km.png` (1000x700) showing Kaplan-Meier curves for Treatment vs Control, `table1_endpoints.csv` (`HR = 0.64, 95% CI 0.48-0.85, p = 0.002`), plus caption citing `Fig. 2` (image absent).
-- `analyze` detects 2 curve color clusters, parses `table1_endpoints.csv`, and puts `Fig. 2` in `missing_visual_gaps`.
-- Output tags `HR = 0.64 (95% CI 0.48-0.85)` as `图中直接可读`, sustained separation after month 6 as `合理推断`, and `Fig. 2` as `无法确定`.
-
-## 六、常见问答 / FAQ
-**Q 元数据说这是光谱图，但打开图片是柱状图怎么办？** 按修订 v2，以实际图片为准，忽略错误标签。
-**Q 图注提到了 Fig. 2，但输入目录只有 Fig. 1？** 列入 `missing_visual_gaps` 并标 `无法确定`，不要自己补画或猜数。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：无图强答 Fabrication | 失败 B：量级与轴型误读 Axis Trap |
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
 | :--- | :--- | :--- |
-| 现象 | 对未提供图片的 Fig. 2 写出具体峰值 | 把对数轴或 `mV` 当作线性轴或 `V` |
-| 修复 | 列入 `missing_visual_gaps` 并标 `无法确定` | 先核对刻度间距与括号单位再读数 |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
 
-## 八、交付前自检 / Final Checklist
-- [ ] Inspected the 1 provided figure and ALL provided tables
-- [ ] Axis types and units verified
-- [ ] All claims tagged with `图中直接可读` / `合理推断` / `无法确定`
-- [ ] Missing figures isolated in `missing_visual_gaps`
-- [ ] `--mode check` printed `passed: true`
-
-
-## 九、诚实与可追溯契约 / Honesty & Traceability Contract
-- 所有数值、判断、修改理由必须能够指回 `/input` 中的具体文件、段落编号或表格行。
-- 严禁编造缺失的图表、样本量、DOI 或未执行的软件检查。
-- 未报告项、材料冲突与适用边界必须如实写入 `/app/output/result.json` 的 `uncertainties` 字段。
-
-## 十、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | 与输入 `case.json` / `input.json` 一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（读图结果、正文、二元判别或改写稿） |
-| `evidence` | array | 可回查来源定位（文件名、段落号、表行或 SHA-256） |
-| `uncertainties` | array | 缺失材料、未提供原图或待人工复核项 |
-
-## 七、分图逐面板与附表交叉核验规范
-- 逐一盘点所有子图 `(a)-(f)`、插图、比例尺、误差棒、显著性星号（`*`/`**`/`***`/`ns`）、图例及全部伴随数据表。
-- 先锁定坐标轴尺度（线性/对数/双 Y 轴）与单位（`mV` vs `V`），再与附表数值交叉核对。
-- 严格区分三档证据：`图中直接可读`、`合理推断`（附视觉误差范围）、`无法确定`（如实披露缺失或遮挡）。
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。

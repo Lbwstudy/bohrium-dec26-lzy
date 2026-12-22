@@ -1,38 +1,12 @@
-# 九类分类与命名 (l24)
+# 分类命名与去重分流判别树
 
-生成 `<category>_<slug>.<ext>`。
-- 规则 1: 保持确定性 ASCII 命名。
-- 规则 2: 保持确定性 ASCII 命名。
-- 规则 3: 保持确定性 ASCII 命名。
-- 规则 4: 保持确定性 ASCII 命名。
-- 规则 5: 保持确定性 ASCII 命名。
-- 规则 6: 保持确定性 ASCII 命名。
-- 规则 7: 保持确定性 ASCII 命名。
-- 规则 8: 保持确定性 ASCII 命名。
-- 规则 9: 保持确定性 ASCII 命名。
-- 规则 10: 保持确定性 ASCII 命名。
-- 规则 11: 保持确定性 ASCII 命名。
-- 规则 12: 保持确定性 ASCII 命名。
-- 规则 13: 保持确定性 ASCII 命名。
-- 规则 14: 保持确定性 ASCII 命名。
-- 规则 15: 保持确定性 ASCII 命名。
-- 规则 16: 保持确定性 ASCII 命名。
-- 规则 17: 保持确定性 ASCII 命名。
-- 规则 18: 保持确定性 ASCII 命名。
-- 规则 19: 保持确定性 ASCII 命名。
-- 规则 20: 保持确定性 ASCII 命名。
-- 规则 21: 保持确定性 ASCII 命名。
-- 规则 22: 保持确定性 ASCII 命名。
-- 规则 23: 保持确定性 ASCII 命名。
-- 规则 24: 保持确定性 ASCII 命名。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 目录分类优先级
+1. `01_papers/`：学术论文、预印本、技术报告。
+2. `02_datasets/`：`.csv`, `.parquet`, `.jsonl`, `.xlsx` 数据表。
+3. `03_code_configs/`：`.py`, `.yaml`, `.json`, `.sh` 脚本与配置。
+4. `04_notes_slides/`：`.md`, `.txt`, `.pptx` 笔记与演示文稿。
+5. `99_unclassified/`：损坏或归属不明的文件。
+
+## 2. 去重分流规则
+- `sha256` 相同 -> `exact_duplicate`（可安全归并）。
+- `sha256` 不同但标题/DOI 高度相似 -> `quarantine_review`（保留文件，交由人工复核）。

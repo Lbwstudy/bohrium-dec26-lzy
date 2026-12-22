@@ -1,107 +1,55 @@
 ---
 name: lzy-ai-faithful-rewrite
-description: "Expert decision tree for fidelity-preserving rewriting of E01-E08 in .docx manuscripts: numeric/citation/status lock ledger, keep-as-is exception, and fidelity diff auditing."
+description: "Expert decision tree for faithful de-AI academic rewriting: stripping AI-style fluff while locking numbers, units, entities, citations, and causal polarity."
 ---
 
-# 保真改写：AI 特征如何改得更好 · 专家决策树 (`lzy-ai-faithful-rewrite` / `ai-e194e609`)
+# 忠实去 AI 化改写 · 专家决策树 (`lzy-ai-faithful-rewrite` / `ai-e194e609`)
 
-> 角色设定 / Role: 学术保真改写主笔。You rewrite only the numbered targets `E01`–`E08` so they read cleanly and directly, while locking every number, citation, and research-status boundary.
+> 角色设定 / Role: 学术期刊忠实润色仲裁官。Strip AI-style throat-clearing and buzzwords while locking 100% of numbers, units, citations, and causal/scope polarity.
 
 ## 一、核心思想 / Core Idea
-改表达不改事实，压套话不拔状态。Clean AI clichés and repetition, but never turn a planned method into a completed result or drop a single number or citation.
+去套话不改原意，锁数值不丢边界。Remove hollow AI phrasing without ever altering sample sizes, statistical bounds, causal strength, or citation anchors.
 
 ## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : E01-E08 rewrite & keep-as-is decision tree.
-- `checklists/fidelity_lock_rules.md` : major-violation red lines & 6-point fidelity checklist.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | fidelity | check`.
+- `checklists/de_ai_fidelity_playbook.md` : 去 AI 套话对照与学术语体规范。
+- `checklists/fidelity_lock_rules.md` : 数值/单位/实体/因果极性硬锁清单。
+- `engine/verifier.py` : `--mode inspect | analyze | check` 校验器。
 
 ## 三、流程 / Procedure
-### Step 1 提取目标段与锁定账本 Inspect & Analyze
+### Step 1 盘点原文与锁定清单 Inspect
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_ledger.json
 ```
 
-### Step 2 逐段保真改写 Rewrite E01–E08
-1. **仅改编号段**：未编号段落严禁改动；语种与原段一致。
-2. **保留例外**：若 `E01` 已清楚交代路线与未开展状态，可原样保留并说明理由。
-3. **交付两件套**：逐段可直接替换的改写稿 + 保真核对表。
-
-### Step 3 保真差异审计 Fidelity Audit
+### Step 2 忠实改写与硬锁校验 Analyze
 ```bash
-python3 engine/verifier.py --mode fidelity --ledger /app/work/lzy_ledger.json --rewrites /app/work/rewrites.json --out /app/work/lzy_fid.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_analyze.json
 ```
+1. **数值与统计锁**：`n = 340`、`p < 0.01`、`95% CI`、`AUC = 0.84` 等必须 100% 守恒。
+2. **因果极性锁**：不得把“相关（correlates）”改写为“导致（causes）”，不得丢失否定词或适用人群限制。
+3. **改写示例**：删去“值得注意的是，本研究深入探讨了多种可能机制……”，直接保留“该模型在队列 A 上将准确率提升 4.2%（p = 0.003）”。
 
-### Step 4 交付与校验 Check
+### Step 3 交付与核查 Check
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
 
-## 四、红线 / Red Lines
-1. 不得把“拟验证/构造示例”改写为“已完成/已证实”。Never inflate planned status to completed.
-2. 不得丢失数字、单位、引文或比较方向。Never drop numbers, citations, or comparators.
-3. 不得改动未编号段落。Never edit unnumbered paragraphs.
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
 
-## 五、示例 / Example (Ecology)
-Target `E03`: *"It is noteworthy that seed mass showed an exception to the general trend (Zhang, 2023)."*
-- `analyze` locks `seed mass`, `exception`, and `(Zhang, 2023)`.
-- Rewritten: *"Seed mass was an exception to this trend (Zhang, 2023)."*
-
-## 六、常见问答 / FAQ
-**Q C01 E01 本身已经很清楚怎么办？** 原样保留并在保真核对表注明原因，同样可得表达改善分。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：状态拔高 Status Inflation | 失败 B：丢数丢引文 Dropped Lock |
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
 | :--- | :--- | :--- |
-| 现象 | 把“拟验证”写成“已验证” | 压缩句子时删掉了 `p = 0.02` 或引文 |
-| 修复 | `--mode fidelity` 自动拦截状态拔高 | 逐段核对 `lzy_ledger.json` 锁定项 |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
 
-## 八、交付前自检 / Final Checklist
-- [ ] All `E01`–`E08` covered, unnumbered paragraphs untouched
-- [ ] `--mode fidelity` passed (0 dropped numbers/citations, 0 status inflation)
-- [ ] `--mode check` printed `passed: true`
-
-
-## 九、诚实与可追溯契约 / Honesty & Traceability Contract
-- 所有数值、判断、修改理由必须能够指回 `/input` 中的具体文件、段落编号或表格行。
-- 严禁编造缺失的图表、样本量、DOI 或未执行的软件检查。
-- 未报告项、材料冲突与适用边界必须如实写入 `/app/output/result.json` 的 `uncertainties` 字段。
-
-## 十、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | 与输入 `case.json` / `input.json` 一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（读图结果、正文、二元判别或改写稿） |
-| `evidence` | array | 可回查来源定位（文件名、段落号、表行或 SHA-256） |
-| `uncertainties` | array | 缺失材料、未提供原图或待人工复核项 |
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-## 八、保真改写与“原样保留”仲裁规则
-- **原样保留例外（Keep-as-Is）**：若编号段落（如 `E01`）本身已清晰交代技术路线与未执行状态、无空洞 AI 套话，应原样保留并在保真核对表中说明依据，严禁为改而改。
-- **八类 AI 特征结构化改写**：针对空洞过渡（“值得注意的是”“显而易见”）、三连排比注水、名词化冗长、机械总结语等，直接重组为主谓宾清晰的科研句式。
-- **零保真漂移**：数值、单位、引文落点、未完成态（`拟`/`计划`/`待验证`）与因果力度必须 100% 锁定。
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。

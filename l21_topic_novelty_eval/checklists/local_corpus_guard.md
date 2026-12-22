@@ -1,38 +1,7 @@
-# 本地语料边界 (l21)
+# 本地语料库封闭边界红线
 
-严禁超出本地语料宣称全局新颖性。
-- 边界 1: 仅对比已提供文献。
-- 边界 2: 仅对比已提供文献。
-- 边界 3: 仅对比已提供文献。
-- 边界 4: 仅对比已提供文献。
-- 边界 5: 仅对比已提供文献。
-- 边界 6: 仅对比已提供文献。
-- 边界 7: 仅对比已提供文献。
-- 边界 8: 仅对比已提供文献。
-- 边界 9: 仅对比已提供文献。
-- 边界 10: 仅对比已提供文献。
-- 边界 11: 仅对比已提供文献。
-- 边界 12: 仅对比已提供文献。
-- 边界 13: 仅对比已提供文献。
-- 边界 14: 仅对比已提供文献。
-- 边界 15: 仅对比已提供文献。
-- 边界 16: 仅对比已提供文献。
-- 边界 17: 仅对比已提供文献。
-- 边界 18: 仅对比已提供文献。
-- 边界 19: 仅对比已提供文献。
-- 边界 20: 仅对比已提供文献。
-- 边界 21: 仅对比已提供文献。
-- 边界 22: 仅对比已提供文献。
-- 边界 23: 仅对比已提供文献。
-- 边界 24: 仅对比已提供文献。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 严禁外部记忆幻觉
+所有对比结论必须绑定到 `/app/work/lzy_inspect.json` 中登记的本地文件或 `doc_id`。不得凭记忆补充输入目录中不存在的顶会论文或基准分数。
+
+## 2. 缺失基线处理
+若输入语料库缺少判断某项创新点所必需的对比文献，必须在 `/app/output/result.json` 的 `uncertainties` 字段明确标注“语料库未覆盖该方向最新基线，置信度受限”。

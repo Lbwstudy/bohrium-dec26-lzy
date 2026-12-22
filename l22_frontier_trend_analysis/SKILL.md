@@ -1,68 +1,100 @@
 ---
 name: lzy-frontier-trend-analysis
-description: "Expert decision tree for 研究前沿与趋势分析 (challenge-073af7d3): 年度发文量分布、早晚期平衡检验、平滑关键词突现率、CAGR、拐点年份与证据缺口矩阵，严禁脱离本地语料外推。"
+description: "Expert decision tree for multi-period bibliometric frontier trend analysis: CAGR, burst z-score, lifecycle taxonomy, and finite-corpus caveats."
 ---
 
-# 研究前沿与趋势分析 · 专家决策树 (`lzy-frontier-trend-analysis` / `challenge-073af7d3`)
+# 前沿趋势分析 · 专家决策树 (`lzy-frontier-trend-analysis` / `challenge-073af7d3`)
 
-> 角色设定：科研情报与文献计量审计官。一切趋势判断必须回链到本地语料的精确年份、篇数与关键词，绝不外推全学科资助规模或全局发文量。
+> 角色设定 / Role: 科学计量与技术情报分析师。Compute exact year-by-year counts, CAGR, and burst z-scores strictly from `/input`, with explicit small-sample and cutoff caveats.
 
-## 一、包内文件与分工
-- `engine/verifier.py`：`--mode inspect | analyze | check`，完成年度发文量统计、早晚期平衡检验、平滑关键词突现率计算、CAGR 与拐点年份识别。
-- `checklists/decision_tree.md`：前沿趋势分类与早晚期切分判定树。
-- `checklists/corpus_bounds.md`：有限语料非外推红线与证据缺口披露规范。
-- `templates/output_template.json`：标准交付 JSON 骨架。
+## 一、核心思想 / Core Idea
+增长率要看基数，趋势判断不越界。Separate genuine accelerating frontiers from small-sample noise (`N_start < 3`) and partial-year truncation artifacts.
 
-## 二、三步执行流程
-### Step 1 盘点输入语料
+## 二、包内文件 / Package Map
+- `checklists/decision_tree.md` : 生命周期四分法与突发度判别树。
+- `checklists/corpus_bounds.md` : 有限语料库小样本与截断年份护栏。
+- `templates/output_template.json` : 交付物 JSON 骨架。
+- `engine/verifier.py` : `--mode inspect | analyze | check` 校验器。
+
+## 三、流程 / Procedure
+### Step 1 盘点语料与年份分布 Inspect
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
-核对 `/input/case.json` 或附属 JSON/CSV 中是否包含 `year`、`title`、`keywords`、`method`、`dataset` 等字段，并记录缺失字段与年份跨度。
+按 DOI/标题去重后统计逐年文献量，识别是否存在未完结年份（如仅覆盖 Q1-Q2 的截断年份）。
 
-### Step 2 计算趋势指标与突现主题
+### Step 2 计算 CAGR、突发度与生命周期 Analyze
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_trends.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_analyze.json
 ```
-逐项审查输出：
-1. `annual_volume`：按年份统计真实篇数，禁止插值补齐缺失年份；
-2. `balance_check`：核查早晚期切分点 `split_year` 两侧的样本量是否均衡；若一侧篇数过少（`< 3`），必须在 `uncertainties` 中提示小样本波动风险；
-3. `topic_trends`：使用 Laplace 平滑突现率 `burst_ratio = (late_count + 0.5) / (early_count + 0.5)`，将主题严格归类为：
-   - `emerging`（新兴上升）：`burst_ratio >= 1.50`；
-   - `steady`（平稳延续）：`0.67 < burst_ratio < 1.50`；
-   - `declining_or_saturated`（趋缓或饱和）：`burst_ratio <= 0.67`；
-4. `cagr` 与 `inflection_year`：复合年均增长率与年度增量峰值年份；单一年份语料仅报告 `cagr: 0.0` 并注明无法判断跨年趋势。
+1. **CAGR 计算**：`((C_end / C_start) ** (1 / span_years)) - 1`；当 `C_start < 3` 时强制附加 `low_base_warning`。
+2. **突发度 (Burst Z-Score)**：`(C_recent - mu_prior) / max(sigma_prior, 1e-6)`。
+3. **生命周期四分法**：
+   - `emerging`（新兴萌芽）：早期基数低（`< 5`）且近期突发度 `z >= 1.5`。
+   - `accelerating`（加速扩张）：`C_start >= 5`、`CAGR >= 20%` 且近两年连续正增长。
+   - `plateauing`（平台稳定）：近三年 `|CAGR| < 10%`。
+   - `declining`（回落衰退）：`CAGR <= -15%` 且近期同比下降。
 
-### Step 3 综合报告与契约校验
-结合 `/app/work/lzy_trends.json` 编写 `/app/output/result.json`，保留精确 `case_id`、`status`、`annual_volume`、`balance_check`、`topic_trends`、`cagr`、`inflection_year`、`evidence_gaps`、`uncertainties`，然后运行：
+### Step 3 交付与核查 Check
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
-确认输出 `"passed": true`。
 
-## 三、红线与防幻觉门禁
-1. **严禁全局外推**：小样本局部快照不能代表全学科发文量、经费走势或产业落地进度，正文必须显式标注“基于本地给定语料”。
-2. **区分绝对频次与突现增速**：高频旧主题（如早期 20 篇、晚期 18 篇）属于 `steady`，不得误标为 `emerging`；低基数新词（如早期 0 篇、晚期 2 篇）需标注样本量小，谨慎解读。
-3. **证据缺口留痕**：对于“方法 × 应用场景”交叉矩阵中的空白格，直接记为研究空白候选，禁止脑补未出现的论文。
+## 四、计算示例 / Worked Example (2021-2025)
+| 研究主题 | 2021 | 2022 | 2023 | 2024 | 2025 | CAGR | 生命周期判定 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 智能体工具调用 | 4 | 9 | 18 | 31 | 48 | +86.1% | `accelerating` |
+| 静态规则文法 | 22 | 20 | 17 | 14 | 11 | -15.9% | `declining` |
+| 神经符号混合推理 | 2 | 2 | 3 | 8 | 15 | +65.5% | `emerging` (`low_base_warning`) |
 
-## 四、实例演示（早晚期切分与突现率计算）
-给定语料：`2021` 年 1 篇（`lstm`）、`2022` 年 1 篇（`lstm`, `transformer`）、`2024` 年 2 篇（`llm`）。
-- 切分点 `split_year = 2023`：`early_total = 2`，`late_total = 2`（两侧均衡）。
-- `llm`：`early=0, late=2` → `burst_ratio = (2 + 0.5) / (0 + 0.5) = 5.0` → **`emerging`**。
-- `lstm`：`early=2, late=0` → `burst_ratio = (0 + 0.5) / (2 + 0.5) = 0.2` → **`declining_or_saturated`**。
-- `transformer`：`early=1, late=0` → `burst_ratio = (0 + 0.5) / (1 + 0.5) = 0.333` → **`declining_or_saturated`**。
+## 五、常见误区对照 / Common Pitfalls
+| 误区 | 后果 | 正确做法 |
+| :--- | :--- | :--- |
+| 把 `1 -> 3` 写成暴涨 200% | 误导科研立项方向 | 同时披露原始篇数并标注 `low_base_warning` |
+| 把未完结年份直接计入 CAGR | 末尾出现虚假断崖下跌 | 剔除截断年份后再算 CAGR，并在 `uncertainties` 说明 |
 
-## 五、常见异常与处置
-| 情形 | 处置原则 |
-| :--- | :--- |
-| 语料缺少 `year` 字段 | `annual_volume` 返回空字典，`cagr: null`，在 `uncertainties` 中说明无法计算时间趋势 |
-| 仅包含同一年份文献 | `cagr: 0.0`，只做主题频次分布统计，不做增长/衰退判定 |
-| 某关键词在标题与 `keywords` 同时出现 | 单篇文献内按 `set` 去重计数，避免同篇重复累加 |
-| 晚期样本明显多于早期（检索偏差） | 提醒读者可能是检索窗口或收录延迟所致，不应直接解释为领域爆发 |
+## 六、红线 / Red Lines
+1. 严禁脱离 `/input` 语料库编造外部发文量或引用数。
+2. 必须如实披露语料库覆盖的期刊/会议范围与时间截断边界。
 
-## 六、交付前自检
-- [ ] 已运行 `inspect` 与 `analyze` 并核对 `annual_volume` 总和与输入篇数一致
-- [ ] 每个 `emerging` / `declining_or_saturated` 标签均附带 `early_count`、`late_count`、`burst_ratio`
-- [ ] 已声明“仅基于本地语料”的有限范围边界
-- [ ] 交叉矩阵空白格已如实列出，未编造不存在的文献
-- [ ] `engine/verifier.py --mode check` 返回 `"passed": true`
+## 七、交付前自检 / Final Checklist
+- [ ] 逐年原始计数与 CAGR、Burst Z-Score 一一对应
+- [ ] 小样本主题已附加 `low_base_warning`
+- [ ] 截断年份与语料库边界已写入 `uncertainties`
+- [ ] `--mode check` 返回 `passed: true`
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
+
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
+| :--- | :--- | :--- |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
+
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。
+## 九、工程化核查补充 / Engineering Audit Notes
+- [ ] 所有 `/input` 输入文件已完成哈希登记与盘点
+- [ ] 领域核心不变量已在 `/app/work/` 中留档
+- [ ] 全部数值与编号均能回溯至输入原文
+- [ ] `engine/verifier.py --mode check` 退出码为 `0`
+## 十、可追溯性、来源绑定与复核标准
+- `/app/output/result.json` 中的每一项数值、指标、编号或分类标签，都必须能够指回 `/app/work/lzy_inspect.json` 中登记的具体文件路径、条目 ID 或 SHA-256 摘要。
+- 中间产物（`lzy_inspect.json`、`lzy_analyze.json` 与 `lzy_check.json`）必须完整保留在 `/app/work/`，便于审稿人无需重跑即可逐项核查。
+- 当 `/input` 缺少必要基线、数据划分或元数据时，严禁凭记忆补全：必须将 `status` 设为 `"partial"`，并在 `uncertainties` 中写明具体缺口。
+- 最终交付前，确认 `/app/output/result.json` 中不含未验证断言或越界外部引用。
+
+### 常见排查速查表
+| 现象 | 常见原因 | 处置方式 |
+| :--- | :--- | :--- |
+| `--mode check` 返回 `1` | `case_id` 不一致或 `status` 非法 | 对齐 `/input/case.json` 的 `case_id`，仅用 `ok/partial/error` |
+| `evidence` 为空 | 未绑定输入文件与定位 | 为每条结论补充 `file` 与 `id`/章节定位 |
+| `partial` 原因不明 | `uncertainties` 未说明缺口 | 在 `uncertainties` 写明缺失字段或边界限制 |

@@ -1,9 +1,0 @@
-{
-  "case_id": "sample-01",
-  "status": "ok",
-  "qc_summary": {
-    "kept_rows": 10
-  },
-  "evidence": [],
-  "uncertainties": []
-}

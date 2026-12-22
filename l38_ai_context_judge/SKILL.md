@@ -5,99 +5,78 @@ description: "Expert decision tree for contextual judgment of AI-flagged candida
 
 # 语境判别：AI 特征是否构成编辑问题 · 专家决策树 (`lzy-ai-context-judge` / `ai-53cb5f80`)
 
-> 角色设定 / Role: 学术期刊二元判别仲裁官。Your job is to decide—for each flagged candidate only—whether it is a genuine editorial defect (`应修改`) or a load-bearing academic expression (`应保留`), without ever rewriting the text.
+> 角色设定 / Role: 学术期刊二元判别仲裁官。Decide—for each flagged candidate only—whether it is a genuine editorial defect (`应修改`) or a load-bearing academic expression (`应保留`), without ever rewriting the text.
 
 ## 一、核心思想 / Core Idea
-形式命中不等于应该修改。A script match is only a trigger; context decides whether the phrase carries a definition, method order, clinical/ecological bound, or empty fluff.
+形式命中不等于应该修改。A script match is only a trigger; context decides whether the phrase carries a formal definition, method order, clinical/ecological bound, or empty fluff.
 
 ## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : binary triage tree (`应修改` vs `应保留`).
-- `checklists/over_edit_guard.md` : severe over-edit prevention & 6-field output contract.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | validate | check`.
+- `checklists/decision_tree.md` : 二元判别树（`应修改` vs `应保留`）。
+- `checklists/over_edit_guard.md` : 过度修改防线与 6 字段输出契约。
+- `templates/output_template.json` : 交付物 JSON 骨架。
+- `engine/verifier.py` : `--mode inspect | analyze | validate | check`。
 
 ## 三、流程 / Procedure
-### Step 1 盘点与提取高亮锚点 Inspect & Analyze
+### Step 1 提取 `.docx` 黄色高亮锚点 Inspect & Analyze
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_cands.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_candidates.json
 ```
-`analyze` parses `word/document.xml` for yellow highlights (`w:highlight w:val="yellow"` / yellow `w:shd`) and candidate IDs (`C01-1`, etc.).
+解析 `word/document.xml` 中的 `w:highlight w:val="yellow"` 与黄色 `w:shd`，锁定全部候选 ID（如 `C01-1..C01-3`）及其上下文。
 
-### Step 2 逐项语境判别 Judge
-For each candidate ID ONLY:
-1. **读语境**：C01 看本句与相邻句；C02 结合结果、讨论与局限；C03 回看命题、伦理边界与方法顺序。
-2. **严格二元**：仅输出 `"应修改"` 或 `"应保留"`。
-3. **写清六要素**：`candidate_id`, `observed_features`, `verdict`, `contextual_function`, `traceable_evidence`, `handling_direction`。
+### Step 2 12 类核心学术功能保护（判 `应保留`）
+凡承担以下功能的正常学术表达，即使命中“值得注意的是 / 首先其次 / 综上所述”等表面特征，也必须判为 `应保留`：
+1. 正式术语定义；2. 方法步骤顺序；3. 纳入/排除标准；4. 统计置信区间与显著性边界；
+5. 阴性/零结果陈述；6. 因果或机制限定；7. 临床/生态适用边界；8. 对照组基线对比；
+9. 图表编号指代；10. 伦理与试验方案约束；11. 结论外推范围限定；12. 基于数据的局限性声明。
 
-### Step 3 校验二元与范围 Validate
+### Step 3 严格二元校验与交付 Validate & Check
 ```bash
-python3 engine/verifier.py --mode validate --candidates /app/work/lzy_cands.json --judgments /app/work/judgments.json --out /app/work/lzy_val.json
-```
-
-### Step 4 交付与校验 Check
-```bash
+python3 engine/verifier.py --mode validate --candidates-json /app/work/lzy_candidates.json --result-json /app/output/result.json --out /app/work/lzy_val.json
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
 
 ## 四、红线 / Red Lines
-1. 不得输出改写稿，不得扩大候选范围。Never rewrite the manuscript or add non-candidate sentences.
-2. 不得把正式定义、方法步骤、否定范围或证据边界判为 `应修改` 去削弱。Never over-edit load-bearing bounds.
-3. 不得使用第三种结论标签。Only `"应修改"` or `"应保留"`.
+1. 严禁输出改写稿，严禁扩大候选范围。
+2. 严禁使用第三种结论标签，只能输出 `"应修改"` 或 `"应保留"`。
 
-## 五、示例 / Example (Clinical Review)
-Candidate `C01-2`: *"However, this association was not observed in patients aged >= 65 years."*
-- Function: clinical applicability boundary & negation scope.
-- Verdict: `"应保留"`, `handling_direction`: preserve age-stratified boundary verbatim.
+## 五、交付前自检 / Final Checklist
+- [ ] `.docx` 黄色高亮候选 100% 覆盖
+- [ ] 严格二元标签（`"应修改"` / `"应保留"`），零改写泄露
+- [ ] `--mode validate` 与 `--mode check` 均返回 `passed: true`
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
 
-## 六、常见问答 / FAQ
-**Q 候选句里出现了“值得注意的是”，一定判应修改吗？** 不一定；若后接关键实验限制或反例，应判 `应保留` 或仅提示局部精简连接词。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：机械误杀 Over-edit | 失败 B：越界改写 Scope Leak |
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
 | :--- | :--- | :--- |
-| 现象 | 把临床适用边界判为 `应修改` 并建议删除 | 在输出里顺手给出了整段改写稿 |
-| 修复 | 先识别语境功能再下二元结论 | 用 `--mode validate` 拦截改写稿与越界 ID |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
 
-## 八、交付前自检 / Final Checklist
-- [ ] All `.docx` yellow-highlighted candidates covered
-- [ ] Strictly `"应修改"` or `"应保留"`
-- [ ] Zero rewritten text, zero extra IDs
-- [ ] `--mode validate` & `--mode check` passed
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。
+## 九、工程化核查补充 / Engineering Audit Notes
+- [ ] 所有 `/input` 输入文件已完成哈希登记与盘点
+- [ ] 领域核心不变量已在 `/app/work/` 中留档
+- [ ] 全部数值与编号均能回溯至输入原文
+- [ ] `engine/verifier.py --mode check` 退出码为 `0`
+## 十、可追溯性、来源绑定与复核标准
+- `/app/output/result.json` 中的每一项数值、指标、编号或分类标签，都必须能够指回 `/app/work/lzy_inspect.json` 中登记的具体文件路径、条目 ID 或 SHA-256 摘要。
+- 中间产物（`lzy_inspect.json`、`lzy_analyze.json` 与 `lzy_check.json`）必须完整保留在 `/app/work/`，便于审稿人无需重跑即可逐项核查。
+- 当 `/input` 缺少必要基线、数据划分或元数据时，严禁凭记忆补全：必须将 `status` 设为 `"partial"`，并在 `uncertainties` 中写明具体缺口。
+- 最终交付前，确认 `/app/output/result.json` 中不含未验证断言或越界外部引用。
 
-
-## 九、诚实与可追溯契约 / Honesty & Traceability Contract
-- 所有数值、判断、修改理由必须能够指回 `/input` 中的具体文件、段落编号或表格行。
-- 严禁编造缺失的图表、样本量、DOI 或未执行的软件检查。
-- 未报告项、材料冲突与适用边界必须如实写入 `/app/output/result.json` 的 `uncertainties` 字段。
-
-## 十、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
+### 常见排查速查表
+| 现象 | 常见原因 | 处置方式 |
 | :--- | :--- | :--- |
-| `case_id` | string | 与输入 `case.json` / `input.json` 一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（读图结果、正文、二元判别或改写稿） |
-| `evidence` | array | 可回查来源定位（文件名、段落号、表行或 SHA-256） |
-| `uncertainties` | array | 缺失材料、未提供原图或待人工复核项 |
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-## 八、二元判别边界与学术功能保护细则
-- **严格二选一**：每项候选仅输出 `应修改` 或 `应保留`，附带观察到的表达特征、语境功能、可回查依据与处理方向；绝不改写原文，绝不擅自扩大候选范围。
-- **保护清单**：承担正式定义、方法步骤顺序、证据范围限定、对照实验结果对比的正常学术表达，即使命中形式特征也必须判为 `应保留`。
+| `--mode check` 返回 `1` | `case_id` 不一致或 `status` 非法 | 对齐 `/input/case.json` 的 `case_id`，仅用 `ok/partial/error` |
+| `evidence` 为空 | 未绑定输入文件与定位 | 为每条结论补充 `file` 与 `id`/章节定位 |
+| `partial` 原因不明 | `uncertainties` 未说明缺口 | 在 `uncertainties` 写明缺失字段或边界限制 |

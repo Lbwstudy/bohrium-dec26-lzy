@@ -1,38 +1,14 @@
-# 边界与量纲核对 (l07)
+# SI 量纲向量与极限探针速查
 
-检查 `x->0+` 与 `x->large` 极限行为。
-- 边界 1: 核对物理量纲一致性。
-- 边界 2: 核对物理量纲一致性。
-- 边界 3: 核对物理量纲一致性。
-- 边界 4: 核对物理量纲一致性。
-- 边界 5: 核对物理量纲一致性。
-- 边界 6: 核对物理量纲一致性。
-- 边界 7: 核对物理量纲一致性。
-- 边界 8: 核对物理量纲一致性。
-- 边界 9: 核对物理量纲一致性。
-- 边界 10: 核对物理量纲一致性。
-- 边界 11: 核对物理量纲一致性。
-- 边界 12: 核对物理量纲一致性。
-- 边界 13: 核对物理量纲一致性。
-- 边界 14: 核对物理量纲一致性。
-- 边界 15: 核对物理量纲一致性。
-- 边界 16: 核对物理量纲一致性。
-- 边界 17: 核对物理量纲一致性。
-- 边界 18: 核对物理量纲一致性。
-- 边界 19: 核对物理量纲一致性。
-- 边界 20: 核对物理量纲一致性。
-- 边界 21: 核对物理量纲一致性。
-- 边界 22: 核对物理量纲一致性。
-- 边界 23: 核对物理量纲一致性。
-- 边界 24: 核对物理量纲一致性。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 常用物理量 SI 向量 `[M, L, T, I, Theta, N, J]`
+- 速度 `v`: `[0, 1, -1, 0, 0, 0, 0]`
+- 加速度 `a`: `[0, 1, -2, 0, 0, 0, 0]`
+- 力 `F`: `[1, 1, -2, 0, 0, 0, 0]`
+- 能量 `E`: `[1, 2, -2, 0, 0, 0, 0]`
+- 功率 `P`: `[1, 2, -3, 0, 0, 0, 0]`
+- 压强 `p`: `[1, -1, -2, 0, 0, 0, 0]`
+
+## 2. 边界自检要点
+1. 检查根号内表达式在定义域内是否非负。
+2. 检查分母在边界点是否出现未消去的零点。
+3. 所有数值验算点与残差必须写入 `/app/work/lzy_analyze.json` 留档。

@@ -1,38 +1,12 @@
-# 标签与概念卡规则 (l25)
+# 批注锚点绑定与主题聚类判别树
 
-小写归一化标签并统计跨文献覆盖篇数。
-- 规则 1: 保持原文摘录可追溯。
-- 规则 2: 保持原文摘录可追溯。
-- 规则 3: 保持原文摘录可追溯。
-- 规则 4: 保持原文摘录可追溯。
-- 规则 5: 保持原文摘录可追溯。
-- 规则 6: 保持原文摘录可追溯。
-- 规则 7: 保持原文摘录可追溯。
-- 规则 8: 保持原文摘录可追溯。
-- 规则 9: 保持原文摘录可追溯。
-- 规则 10: 保持原文摘录可追溯。
-- 规则 11: 保持原文摘录可追溯。
-- 规则 12: 保持原文摘录可追溯。
-- 规则 13: 保持原文摘录可追溯。
-- 规则 14: 保持原文摘录可追溯。
-- 规则 15: 保持原文摘录可追溯。
-- 规则 16: 保持原文摘录可追溯。
-- 规则 17: 保持原文摘录可追溯。
-- 规则 18: 保持原文摘录可追溯。
-- 规则 19: 保持原文摘录可追溯。
-- 规则 20: 保持原文摘录可追溯。
-- 规则 21: 保持原文摘录可追溯。
-- 规则 22: 保持原文摘录可追溯。
-- 规则 23: 保持原文摘录可追溯。
-- 规则 24: 保持原文摘录可追溯。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 锚点匹配优先级
+1. 精确页码 + 原文引用片段匹配。
+2. 章节标题 + 关键术语模糊匹配（相似度 `>= 0.80`）。
+3. 均未命中 -> 判定为 `orphan_annotation`，移入隔离池。
+
+## 2. 主题聚类四象限
+- `research_gap`：研究动机与问题定义。
+- `method_detail`：模型结构、公式与超参数细节。
+- `evidence_limit`：实验边界、反例与局限性。
+- `follow_up`：待验证假设与下一步实验想法。

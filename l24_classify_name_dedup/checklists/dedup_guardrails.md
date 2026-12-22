@@ -1,38 +1,7 @@
-# 去重安全红线 (l24)
+# 冲突防误删与可回滚清单护栏
 
-绝不自动删除哈希不同的近重复文件。
-- 红线 1: 保留版本谱系。
-- 红线 2: 保留版本谱系。
-- 红线 3: 保留版本谱系。
-- 红线 4: 保留版本谱系。
-- 红线 5: 保留版本谱系。
-- 红线 6: 保留版本谱系。
-- 红线 7: 保留版本谱系。
-- 红线 8: 保留版本谱系。
-- 红线 9: 保留版本谱系。
-- 红线 10: 保留版本谱系。
-- 红线 11: 保留版本谱系。
-- 红线 12: 保留版本谱系。
-- 红线 13: 保留版本谱系。
-- 红线 14: 保留版本谱系。
-- 红线 15: 保留版本谱系。
-- 红线 16: 保留版本谱系。
-- 红线 17: 保留版本谱系。
-- 红线 18: 保留版本谱系。
-- 红线 19: 保留版本谱系。
-- 红线 20: 保留版本谱系。
-- 红线 21: 保留版本谱系。
-- 红线 22: 保留版本谱系。
-- 红线 23: 保留版本谱系。
-- 红线 24: 保留版本谱系。
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. 防误删红线
+预印本与正式发表版、带批注 PDF 与原始 PDF 的字节哈希必然不同。仅凭文件名相似就建议删除会导致不可逆数据丢失，必须一律转入隔离区。
+
+## 2. 可回滚清单格式
+每条变更记录必须包含 `action`、`src`、`dst`、`sha256`、`reason` 五个字段，确保任意批次均可 1:1 逆向恢复。

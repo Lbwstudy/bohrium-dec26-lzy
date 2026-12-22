@@ -1,93 +1,75 @@
 ---
 name: lzy-systematic-review
-description: "Expert decision tree for 系统性文献综述 (challenge-51977f9b): finite-snapshot verification, provenance retention, and structured JSON delivery."
+description: "Expert decision tree for PRISMA 2020 systematic reviews: arithmetic flow conservation, PICO screening, RoB aggregation, and I^2 heterogeneity grading."
 ---
 
-# 系统性文献综述 · 专家决策树 (`lzy-systematic-review` / `challenge-51977f9b`)
+# 系统综述与 PRISMA 2020 · 专家决策树 (`lzy-systematic-review` / `challenge-51977f9b`)
 
-> 角色设定 / Role: 系统综述方法学审稿人
+> 角色设定 / Role: 循证医学与系统综述方法学仲裁官。Enforce strict PRISMA 2020 arithmetic conservation, Risk-of-Bias aggregation, and $I^2$ synthesis boundaries.
 
 ## 一、核心思想 / Core Idea
-严格核对 PRISMA 流量算术与来源绑定，守住有限快照边界。
+漏斗数字必须守恒，高异质性不强行合并。Every PRISMA 2020 step must balance arithmetically, and $I^2 > 75\%$ requires narrative synthesis rather than naive fixed-effects pooling.
 
 ## 二、包内文件 / Package Map
-- `checklists/decision_tree.md` : step-by-step domain triage tree.
-- `checklists/provenance_and_bounds.md` : provenance retention and finite-snapshot rules.
-- `checklists/edge_cases_and_faq.md` : handling missing fields, duplicates, and conflicts.
-- `templates/output_template.json` : deliverable JSON skeleton.
-- `engine/verifier.py` : `--mode inspect | analyze | check`.
+- `checklists/decision_tree.md` : PRISMA 2020 守恒方程与 PICO 筛选树。
+- `checklists/rubric_gate.md` : RoB 偏倚汇总与 $I^2$ 异质性分级门禁。
+- `engine/verifier.py` : `--mode inspect | analyze | check` 校验器。
 
 ## 三、流程 / Procedure
-### Step 1 盘点输入 Inspect
+### Step 1 盘点输入文献与流程数据 Inspect
 ```bash
 python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
 ```
 
-### Step 2 运行确定性分析 Analyze
+### Step 2 PRISMA 守恒与异质性分析 Analyze
 ```bash
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
+python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_analyze.json
 ```
-1. 1. 核对 PRISMA 各阶段计数。
-2. 2. 拦截任何算术不一致。
+1. 核对三条守恒式：`records_identified - duplicates_removed == records_screened`、`records_screened - excluded_title_abstract == full_text_assessed`、`full_text_assessed - sum(exclusion_reasons) == studies_included`。
+2. 汇总偏倚风险（`low / some_concerns / high`）与 $I^2$ 异质性等级。
 
-### Step 3 交付与校验 Check
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`. Run:
+### Step 3 交付与核查 Check
 ```bash
 python3 engine/verifier.py --mode check --case-json /input/case.json --result-json /app/output/result.json --out /app/work/lzy_check.json
 ```
 
-## 四、红线 / Red Lines
-1. 不得编造未提供的远程数据库检索结果或全网召回率。Never fabricate remote coverage.
-2. 不得丢失任何记录的原始来源标识。Never drop `source_provenance`.
-3. 不得把未证实项写成确定结论。Never overstate unconfirmed items.
+## 四、交付前自检 / Final Checklist
+- [ ] PRISMA 2020 三条守恒式全部配平
+- [ ] 全文排除原因与数量一一对应
+- [ ] `--mode check` 返回 `passed: true`
+## 六、输出契约规范 / Output Contract
+最终交付物 `/app/output/result.json` 必须包含以下五个顶层字段：
+- `case_id`（`string`）：与 `/input/case.json` 中的 `case_id` 严格一致。
+- `status`（`string`）：仅允许 `"ok"`、`"partial"` 或 `"error"`。
+- `result`（`object`）：本任务的核心结构化分析结果或核查结论。
+- `evidence`（`array`）：可回查的输入定位列表（文件名、段落/页码、条目 ID 或 SHA-256）。
+- `uncertainties`（`array`）：缺失材料、冲突记录或适用边界说明，严禁隐瞒或编造。
 
-## 五、示例 / Example (Clinical / Biomedical)
-PRISMA 筛选计数不平 -> 标记 `prisma_valid: false` 并定位差额。
-
-## 六、常见问答 / FAQ
-**Q 输入快照缺少某字段怎么办？** 如实写入 `uncertainties`，绝不自行补造。
-**Q 遇到跨库重复记录如何处理？** 按规范化 DOI 与标题归并，并保留全部来源库标签。
-
-## 七、两类典型失败对照 / Two Typical Failures
-| | 失败 A：丢来源与误合并 | 失败 B：越界宣称全网召回 |
+## 七、异常边界处理与追溯规范 / Edge-Case Recovery
+| 异常情形 | 识别信号 | 标准处置动作 |
 | :--- | :--- | :--- |
-| 现象 | 去重后只留一个来源，或把不同研究合并 | 把有限快照当成全库实时检索结果 |
-| 修复 | 保留全部 `source_provenance` 标签 | 明确标注有限快照边界 |
+| 输入字段缺失 | `inspect` 发现关键字段为空 | 置 `status: "partial"`，在 `uncertainties` 写明缺失项 |
+| 多源数据冲突 | 不同输入文件对同一指标描述不一致 | 并列保留双方数值与出处，严禁擅自取均值 |
+| 越界外部引用 | 结论中出现 `/input` 之外的文献或编号 | 立即剔除并重新执行 `--mode check` |
 
-## 八、交付前自检 / Final Checklist
-- [ ] `--mode inspect` & `--mode analyze` executed
-- [ ] All provenance tags and uncertainties preserved
-- [ ] `--mode check` printed `passed: true`
-## 九、输出契约字段速查 / Output-Contract Field Reference
-| 字段 Field | 类型 Type | 说明 Requirement |
+## 八、终审放行门禁 / Final Release Gate
+1. 确认 `/app/work/` 已保存完整的中间核查日志。
+2. 确认 `/app/output/result.json` 通过 `engine/verifier.py --mode check`（退出码 `0`）。
+3. 确认全文零编造数值、零越界引用、零未声明的假设。
+## 九、工程化核查补充 / Engineering Audit Notes
+- [ ] 所有 `/input` 输入文件已完成哈希登记与盘点
+- [ ] 领域核心不变量已在 `/app/work/` 中留档
+- [ ] 全部数值与编号均能回溯至输入原文
+- [ ] `engine/verifier.py --mode check` 退出码为 `0`
+## 十、可追溯性、来源绑定与复核标准
+- `/app/output/result.json` 中的每一项数值、指标、编号或分类标签，都必须能够指回 `/app/work/lzy_inspect.json` 中登记的具体文件路径、条目 ID 或 SHA-256 摘要。
+- 中间产物（`lzy_inspect.json`、`lzy_analyze.json` 与 `lzy_check.json`）必须完整保留在 `/app/work/`，便于审稿人无需重跑即可逐项核查。
+- 当 `/input` 缺少必要基线、数据划分或元数据时，严禁凭记忆补全：必须将 `status` 设为 `"partial"`，并在 `uncertainties` 中写明具体缺口。
+- 最终交付前，确认 `/app/output/result.json` 中不含未验证断言或越界外部引用。
+
+### 常见排查速查表
+| 现象 | 常见原因 | 处置方式 |
 | :--- | :--- | :--- |
-| `case_id` | string | 与 `/input/case.json` 完全一致 |
-| `status` | string | `"ok"`、`"partial"` 或 `"error"` |
-| `result` | object | 主交付产物（去重列表、筛选结果、比较矩阵或趋势统计） |
-| `evidence` | array | 可回查来源定位（`source_document_id`、`paragraph_id`、`doi` 或规则号） |
-| `uncertainties` | array | 缺失字段、不可比维度或有限快照边界说明 |
-
-## 十、交付前边界复核 / Pre-Delivery Boundary Check
-1. 确认未编造任何远程检索结果、全网召回率或人工复核记录。
-2. 确认 `/app/work/lzy_diag.json` 与 `/app/output/result.json` 的计数与来源标签完全一致。
-3. 确认 `--mode check` 输出 `passed: true`。
-## 十一、深度实操演练与评分对齐 / Detailed Walkthrough & Rubric Alignment
-在撰写 `/app/output/result.json` 之前，依次执行盘点与确定性分析：
-```bash
-python3 engine/verifier.py --mode inspect --input-dir /input --out /app/work/lzy_inspect.json
-python3 engine/verifier.py --mode analyze --input-dir /input --out /app/work/lzy_diag.json
-```
-逐项核对 `/app/work/lzy_diag.json`：
-- **实际效果（40%）**：所有去重记录、初筛决定、召回率、专利族、六维可比性、PRISMA 计数、证据缺口、创新性分面与趋势统计均严格来自 `/input`，零编造。
-- **使用增益（25%）**：确定性脚本消除手工漏算、来源丢失与跨文档强行合并。
-- **创新增益（15%）**：强制保留 `source_provenance`、`not_reported` 区分、六维可比性门禁与空缺矩阵格识别。
-- **可靠与生态（20%）**：对缺失字段、未知状态与有限快照边界诚实写入 `uncertainties`。
-## 十二、边界与异常升级协议 / Edge-Case & Escalation Protocol
-- **输入为空或部分缺失**：输出 `"status": "partial"` 并在 `uncertainties` 中列出缺失文件名。
-- **跨库字段冲突**：同时保留双方的 `source_provenance` 标签并标明冲突，绝不静默覆盖。
-- **方法学细节未报告**：统一标为 `"not_reported"` 或 `"unknown"`，绝不推定为低风险或有效状态。
-- **多文档指标不可比**：未通过六维可比性检验的数据绝不强行合并或求均值。
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
-- Preserve all source identifiers and uncertainties verbatim in `/app/output/result.json`.
+| `--mode check` 返回 `1` | `case_id` 不一致或 `status` 非法 | 对齐 `/input/case.json` 的 `case_id`，仅用 `ok/partial/error` |
+| `evidence` 为空 | 未绑定输入文件与定位 | 为每条结论补充 `file` 与 `id`/章节定位 |
+| `partial` 原因不明 | `uncertainties` 未说明缺口 | 在 `uncertainties` 写明缺失字段或边界限制 |
